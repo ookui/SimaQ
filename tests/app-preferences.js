@@ -21,7 +21,7 @@ $$\frac{1}{2}$$
 await SimaShell.event('openPath',{path:note,newTab:true});
 await SimaSettings.execute('theme.tana');
 const title = document.querySelector('#write h1');
-check(title && getComputedStyle(title,'::after').backgroundImage.includes('radial-gradient'),'Tana 首个一级标题的渐变已应用');
+check(title && getComputedStyle(title.closest('.sima-page-header'),'::before').backgroundImage.includes('radial-gradient'),'Tana 首个一级标题的渐变已应用');
 check(getComputedStyle(document.querySelector('#write')).fontFamily.includes('Tana PingFang'),'Tana 中文字体已应用');
 const formulas=document.querySelectorAll('#write mjx-container[jax="SVG"]');
 check(formulas.length===4 && !document.querySelector('#write [data-mml-node="merror"]'),'两种行内及两种独立公式离线渲染，含分式与矩阵');
@@ -32,7 +32,7 @@ field.value='${filename}.assets';
 const img=document.querySelector('#write img');
 await waitFor(()=>img.naturalWidth===1);
 check((await rpc('getPrefs')).attachmentFolder===field.value,'图片目录已持久保存，已打开笔记按文件名子目录读图');
-const rendered=SimaRender.exportHTML((await rpc('read',{path:note})).text,{path:note});
+const rendered=await SimaRender.exportHTML((await rpc('read',{path:note})).text,{path:note});
 check(rendered.includes('fallback=') && rendered.includes('mjx-container'),'导出包含相同图片定位和公式图形');
 SimaSettings.close();
 await rpc('newFolder',{path:'_Meta'});
@@ -53,6 +53,8 @@ for (const [language,label] of [['en','Save'],['zh-Hans','保存'],['zh-Hant','�
   picker.value=language;
   picker.dispatchEvent(new Event('change',{bubbles:true}));
   await waitFor(()=>!picker.isConnected);
+  const colorLabel={en:'Blue','zh-Hans':'蓝色','zh-Hant':'藍色'}[language];
+  check(SimaSettings.commands.find(c=>c.id==='highlight.blue').label===colorLabel,'高亮颜色菜单 '+language);
   const save=SimaSettings.commands.find(c=>c.id==='file.save');
   check(save.label===label && SimaSettings.binding(save.id)==='Cmd+S','菜单即时切换 '+language+'，保留存储快捷键');
   check((await rpc('getPrefs')).menuLanguage===language,'保存菜单语言 '+language);

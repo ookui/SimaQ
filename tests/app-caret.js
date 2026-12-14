@@ -96,6 +96,31 @@ try {
     input.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertText', data:'字'}));
     check(editor.getText().slice(at, at + 1 + label.length) === '字' + label, '在长列表的点击位置输入');
   }
+  editor.setText('第一行第二行\n\n另一段');
+  editor.setState({selection:{anchor:3}});
+  editor.focus();
+  const current=()=>host.querySelector('textarea.cm-content');
+  const press=(key,mods={})=>current().dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...mods}));
+  current().setRangeText('\n',3,3,'end');
+  current().dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertLineBreak'}));
+  current().setSelectionRange(5,5);
+  press('a',{ctrlKey:true});
+  check(current().selectionStart===4 && current().selectionEnd===4,'Control-A 到当前行首');
+  press('e',{ctrlKey:true});
+  check(current().selectionStart===7,'Control-E 到当前行尾');
+  check(press('z',{ctrlKey:true}),'Control-Z 不触发 Command-Z');
+  editor.setState({selection:{anchor:10}});
+  check(host.querySelector('p br') && editor.getText()==='第一行\n第二行\n\n另一段','转到另一段后保留单次回车');
+  editor.focus();
+  press('a',{metaKey:true});
+  check(current().selectionStart===0 && current().selectionEnd===editor.getText().length,'Command-A 选择全文');
+  current().setSelectionRange(4,7);
+  editor.action('format.highlight',{color:'#a9daff'});
+  check(editor.getText().includes('#a9daff') && host.querySelector('.sima-token-mark'),'高亮保存颜色并在编辑时显示');
+  editor.action('format.highlight',{color:'#ffc58b',applyOnly:true});
+  check(editor.getText().includes('#ffc58b') && !editor.getText().includes('#a9daff'),'选区换色不嵌套');
+  editor.action('format.unhighlight');
+  check(editor.getText()==='第一行\n第二行\n\n另一段','取消高亮还原正文');
   return {checks};
 } finally {
   editor.destroy();

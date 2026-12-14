@@ -52,11 +52,20 @@ final class ShellMenu: NSObject, NSMenuItemValidation {
         app.addItem(withTitle:localized("About SimaQ","关于 SimaQ","關於 SimaQ"), action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent:"")
         app.addItem(.separator())
         disabled.removeAll()
-        let pasteActions: [String: Selector] = ["edit.copy":#selector(NSText.copy(_:)), "edit.cut":#selector(NSText.cut(_:)), "edit.paste":#selector(NSText.paste(_:)), "edit.selectAll":#selector(NSText.selectAll(_:))]
+        let pasteActions: [String: Selector] = ["edit.copy":#selector(NSText.copy(_:)), "edit.cut":#selector(NSText.cut(_:)), "edit.paste":#selector(NSText.paste(_:))]
         for command in commands {
             guard let id = command["id"] as? String, let label = command["label"] as? String else { continue }
             guard let name = command["group"] as? String, let title = command["menu"] as? String else { continue }
-            let sub = group(name,title)
+            var sub = group(name,title)
+            if let section = command["submenu"] as? String {
+                if let existing = sub.item(withTitle:section)?.submenu {
+                    sub = existing
+                } else {
+                    let child = NSMenu(title:section)
+                    sub.addItem(withTitle:section,action:nil,keyEquivalent:"").submenu = child
+                    sub = child
+                }
+            }
             let key = shortcut(command["key"] as? String ?? "")
             let item = NSMenuItem(title:label, action:pasteActions[id] ?? #selector(performCommand(_:)), keyEquivalent:key.0)
             item.keyEquivalentModifierMask = key.1
@@ -89,6 +98,7 @@ final class ShellMenu: NSObject, NSMenuItemValidation {
             case "file.closeTab": window.performClose(nil)
             case "window.minimize": window.performMiniaturize(nil)
             case "window.zoom": window.performZoom(nil)
+            case "edit.selectAll": NSApp.sendAction(#selector(NSText.selectAll(_:)), to:nil, from:sender)
             case "edit.undo": NSApp.sendAction(Selector(("undo:")), to: nil, from: sender)
             case "edit.redo": NSApp.sendAction(Selector(("redo:")), to: nil, from: sender)
             case "app.quit": activate?(id)

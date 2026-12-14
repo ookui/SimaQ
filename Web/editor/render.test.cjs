@@ -89,3 +89,10 @@ require('node:test')('Markdown and wiki SVG images retain the exact selected sou
     assert.doesNotMatch(r.render(source, {path:note.path}), /data-image-source|sima-image-grip/);
   }
 });
+
+assert.match(r.render('上一行\n下一行\n\n新段落'),/上一行<br>\n下一行<\/p>\s*<p>新段落/);
+assert.match(r.render('甲  \n乙'),/甲<br>\n乙/);
+assert.doesNotMatch(r.render('```\na\nb\n```'),/<br>/);
+const marked='<mark style="background-color:#a9daff;color:#202124">重点</mark>';
+assert.ok(r.render(marked).includes(marked));
+assert.doesNotMatch(r.render(marked.replace('">','" onclick="bad()">')),/<mark /);

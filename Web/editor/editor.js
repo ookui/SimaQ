@@ -196,6 +196,9 @@
       const raw=text.slice(active.start,active.end);
       const intervals=[];
       if (!source) {
+        for(const m of raw.matchAll(/<mark style="background-color:(#[0-9a-f]{6});color:#202124">[\s\S]*?<\/mark>/gi)) {
+          intervals.push([m.index,m.index+m[0].length,'sima-token-mark',m[1]]);
+        }
         const syntax=/^(?:#{1,6}(?=\s)|[ \t]*[-+*>](?=\s)|[ \t]*\d+[.)](?=\s))|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|==[^=\n]+==|`[^`\n]+`|\*[^*\n]+\*|\[[^\]\n]+\]\([^\n)]*\)/gm;
         for(const m of raw.matchAll(syntax)) {
           const token=m[0];
@@ -231,7 +234,9 @@
         for(const interval of starts.get(a)||[])visible.add(interval);
         const cls=[...visible].map(v=>v[2]).join(' ');
         const content=escape(normalize(raw.slice(a,b)));
-        html+=cls?'<span class="'+cls+'">'+content+'</span>':content;
+        const color=[...visible].find(v=>v[3])?.[3];
+        const style=color && !cls.includes('md-search-')?' style="background-color:'+color+';color:#202124"':'';
+        html+=cls?'<span class="'+cls+'"'+style+'>'+content+'</span>':content;
       }
       mirror.innerHTML=html+'<i class="sima-line-end" aria-hidden="true">\u200b</i>';
       if (!source) {
@@ -719,7 +724,30 @@
         const inserted=typeof arg==='object'?String(arg?.text??''):String(arg??'');
         replace(from,to,inserted,clamp(arg?.cursor??inserted.length,0,inserted.length));return true;
       }
-      const tokens={math:'$',bold:'**',italic:'*',strike:'~~',highlight:'==',code:'`'};
+      if(id==='format.highlight'||id==='format.unhighlight') {
+        const remove=id==='format.unhighlight';
+        if(!value && (remove||arg?.applyOnly))return false;
+        const color=/^#[0-9a-f]{6}$/i.test(arg?.color)?arg.color:'#ffe780';
+        const open='<mark style="background-color:'+color+';color:#202124">';
+        const close='</mark>';
+        let a=from,b=to,inner=value,previous='';
+        // Accept selections both with and without the source delimiters.
+        const left=/(==|<mark(?: style="background-color:#[0-9a-f]{6};color:#202124")?>)$/i.exec(text.slice(Math.max(0,a-80),a))?.[0];
+        const right=left==='=='?'==':close;
+        if(left && text.startsWith(right,b)) {
+          previous=left;a-=left.length;b+=right.length;
+        } else {
+          const wrapped=/^(==|<mark(?: style="background-color:#[0-9a-f]{6};color:#202124")?>)([\s\S]*?)(==|<\/mark>)$/i.exec(value);
+          if(wrapped && (wrapped[1]==='==')===(wrapped[3]==='==') && !/==|<\/mark>/.test(wrapped[2])) {
+            previous=wrapped[1];inner=wrapped[2];
+          }
+        }
+        if(remove && !previous)return false;
+        if(remove || previous && !arg?.applyOnly)replace(a,b,inner,0,inner.length);
+        else replace(a,b,open+inner+close,open.length,open.length+inner.length);
+        return true;
+      }
+      const tokens={math:'$',bold:'**',italic:'*',strike:'~~',code:'`'};
       if(id.startsWith('format.') && tokens[id.slice(7)]) {
         const t=tokens[id.slice(7)];
         if(value.startsWith(t) && value.endsWith(t) && value.length>=2*t.length) {
@@ -1211,7 +1239,23 @@
     });
     on(viewport,'keydown',e=>{
       if(composing||e.isComposing||e.keyCode===229||e.defaultPrevented)return;
-      const key=e.key, cmd=e.metaKey||e.ctrlKey;
+      const key=e.key, cmd=e.metaKey&&!e.ctrlKey;
+      if(e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Leave other Control bindings to Cocoa's text system.
+        if(e.target===field && /^[ae]$/i.test(key)) {
+          e.preventDefault();e.stopPropagation();
+          const back=field.selectionDirection==='backward';
+          const head=back?field.selectionStart:field.selectionEnd;
+          const anchor=back?field.selectionEnd:field.selectionStart;
+          const lineEnd=field.value.indexOf('\n',head);
+          const pos=key.toLowerCase()==='a'?field.value.slice(0,head).lastIndexOf('\n')+1:
+            (lineEnd<0?field.value.length:lineEnd);
+          const start=e.shiftKey?anchor:pos;
+          field.setSelectionRange(Math.min(start,pos),Math.max(start,pos),pos<start?'backward':'forward');
+          readField();reveal();
+        }
+        return;
+      }
       if(cmd && !e.altKey){
         if(key.toLowerCase()==='z'){
           e.preventDefault();e.stopPropagation();history(e.shiftKey);return;
@@ -1226,7 +1270,13 @@
       if(key==='Escape'&&!source){
         e.preventDefault();draw(false);return;
       }
-      if(source)return;
+      if(cmd && !e.altKey && (key==='ArrowUp'||key==='ArrowDown')) {
+        e.preventDefault();
+        const edge=key==='ArrowUp'?0:text.length;
+        choose(e.shiftKey?selection.anchor:edge,edge,true,false);
+        reveal();return;
+      }
+      if(source || e.metaKey || e.altKey || e.ctrlKey)return;
       const direction=['ArrowUp','ArrowLeft'].includes(key)?-1:['ArrowDown','ArrowRight'].includes(key)?1:0;
       if(direction) {
         const pos=selection.head,atEdge=direction<0?pos===active.start:pos===active.end;

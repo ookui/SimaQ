@@ -2469,6 +2469,11 @@
   }
   async function run(id, arg) {
     const t = active;
+    if (id === 'edit.selectAll') {
+      const target = document.activeElement;
+      if (target?.matches('input,textarea:not(.cm-content)') && typeof target.select === 'function') return target.select();
+      if (!t?.editor || target?.isContentEditable || graphVisible()) return document.execCommand('selectAll');
+    }
     if (id === 'view.graph') return serialize(()=>showGraph());
     if (id === 'file.closeTab' && graphVisible()) return closeGraph();
     if (id === 'file.openFolder') return chooseWorkspace('chooseRoot');

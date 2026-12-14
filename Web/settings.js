@@ -2,7 +2,12 @@
 (function (global) {
   'use strict';
   const scriptBase = typeof document !== 'undefined' ? new URL('.', document.currentScript?.src || location.href).href : '';
+  const highlightColors = {
+    yellow:['黄色','#ffe780'], green:['绿色','#a7edaf'], blue:['蓝色','#a9daff'],
+    pink:['粉色','#ffbcd6'], orange:['橙色','#ffc58b'], purple:['紫色','#d6c1ff'],
+  };
   const defaults = {
+    highlightColor: 'yellow',
     menuLanguage: 'system', appearance: 'system', lightTheme: 'Tana Light', darkTheme: 'Neutral Dark',
     typography: {}, bindings: {}, userCSS: '', autoHideYaml: true, graphJournals: false,
     attachmentFolder: 'attachments', attachmentPath: 'relative',
@@ -24,7 +29,9 @@
     ['paragraph.paragraph','正文','段落','Cmd+0'], ['paragraph.quote','引用','段落',''],
     ['paragraph.bullet','无序列表','段落',''], ['paragraph.ordered','有序列表','段落',''], ['paragraph.task','任务列表','段落',''],
     ['paragraph.code','代码块','段落','Cmd+Alt+C'], ['paragraph.math','LaTeX 独立公式','段落',''], ['paragraph.mermaid','Mermaid 图表','段落',''], ['paragraph.toc','目录','段落',''],
-    ['format.math','LaTeX 行内公式','格式',''], ['format.bold','加粗','格式','Cmd+B'], ['format.italic','斜体','格式','Cmd+I'], ['format.strike','删除线','格式',''], ['format.highlight','高亮','格式',''], ['format.code','行内代码','格式','Cmd+E'],
+    ['format.math','LaTeX 行内公式','格式',''], ['format.bold','加粗','格式','Cmd+B'], ['format.italic','斜体','格式','Cmd+I'], ['format.strike','删除线','格式',''], ['format.highlight','高亮','格式','Cmd+Shift+H'],
+    ...Object.entries(highlightColors).map(([key,[name]])=>['highlight.'+key,name,'格式','']),
+    ['format.unhighlight','取消高亮','格式',''], ['format.code','行内代码','格式','Cmd+E'],
     ['table.insert','插入表格…','表格','Cmd+Alt+T'], ['table.rowAbove','在上方插入行','表格',''], ['table.rowBelow','在下方插入行','表格',''],
     ['table.columnLeft','在左侧插入列','表格',''], ['table.columnRight','在右侧插入列','表格',''], ['table.deleteRow','删除行','表格',''], ['table.deleteColumn','删除列','表格',''],
     ['table.moveRowUp','上移一行','表格',''], ['table.moveRowDown','下移一行','表格',''], ['table.moveColumnLeft','左移一列','表格',''], ['table.moveColumnRight','右移一列','表格',''],
@@ -104,7 +111,7 @@
     if (id === 'navigate.forward') return !!ctx.canForward;
     if (id === 'file.reopenTab') return !!ctx.canReopen;
     if (['file.save','file.saveAs','file.exportHTML','file.exportPDF'].includes(id)) return !!ctx.hasEditor;
-    if (/^(paragraph|format|table)\./.test(id) || ['template.insert','edit.link','view.source','view.outline','view.focus','view.typewriter','view.yaml'].includes(id)) return !!ctx.markdown;
+    if (/^(paragraph|format|table|highlight)\./.test(id) || ['template.insert','edit.link','view.source','view.outline','view.focus','view.typewriter','view.yaml'].includes(id)) return !!ctx.markdown;
     if (id==='file.closeTab' && ctx.graph) return true;
     if (['file.closeTab','file.print','edit.find','navigate.backlinks'].includes(id)) return !!ctx.path;
     if (['file.new','file.exclusions','file.journalFolder','template.create','navigate.repair','view.graph'].includes(id)) return !!ctx.root;
@@ -117,7 +124,9 @@
     const snapshot = [];
     for (const c of commands) {
       if (c.group === '主题' && c.id !== 'theme.settings') continue;
-      snapshot.push({...c,key:binding(c.id),...(c.id==='view.graphJournals'?{checked:!!settings.graphJournals}:{})});
+      const color = c.id.startsWith('highlight.') ? c.id.slice(10) : null;
+      snapshot.push({...c,key:binding(c.id),
+        ...(color ? {submenu:menuText('高亮颜色'),checked:settings.highlightColor===color} : {}),...(c.id==='view.graphJournals'?{checked:!!settings.graphJournals}:{})});
       if (c.id === 'theme.settings') {
         for (const [index, theme] of themes.entries()) {
           snapshot.push({
@@ -170,6 +179,15 @@
     document.dispatchEvent(new CustomEvent('sima:preferences',{detail:settings}));
   }
   async function execute(id,arg) {
+    if(id.startsWith('highlight.')) {
+      const key=id.slice(10);
+      if(!Object.hasOwn(highlightColors,key))return;
+      settings.highlightColor=key;
+      const result=host?.run?.('format.highlight',{color:highlightColors[key][1],applyOnly:true});
+      await persist();
+      return result;
+    }
+    if(id==='format.highlight')arg={color:highlightColors[settings.highlightColor][1]};
     if(id==='app.settings')return open();
     if(id==='view.graphJournals') {
       settings.graphJournals=!settings.graphJournals;
@@ -382,6 +400,7 @@
   async function init(options) {
     host=options;
     try{const saved=await rpc('getPrefs');if(saved&&typeof saved==='object')Object.assign(settings,saved,{typography:{...saved.typography},bindings:{...saved.bindings}});}catch(e){error(e);}
+    if (!Object.hasOwn(highlightColors,settings.highlightColor)) settings.highlightColor=defaults.highlightColor;
     if (!['system',...languages].includes(settings.menuLanguage)) settings.menuLanguage='system';
     for(const key of ['mouseScrollSpeed','trackpadScrollSpeed']) {
       if(![.5,.75,1,1.25,1.5,2,3].includes(settings[key]))settings[key]=defaults[key];
