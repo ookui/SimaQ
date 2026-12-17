@@ -96,6 +96,11 @@
     const renderOptions = {path:options.path || ''};
     const events = new AbortController();
     function on(target, name, fn, extra = {}) {target.addEventListener(name, fn, {...extra,signal:events.signal});}
+    const slash = !options.literal && options.onSlash
+      ? window.SimaSlash.create({viewport,onChoose:runSlash,
+          onVisibility:visible=>{if(!destroyed)options.onSlashVisibility?.(visible);}
+        }) : null;
+    let slashStart = null;
     let filePreview, imageCaption, closeImagePreview;
     function clearImageSelection() {
       const input = imageCaption;
@@ -356,6 +361,7 @@
     function finishBlock() {
       // Only replace the text field leaving focus. Other live controls retain their DOM.
       const prev=active;if(!prev)return;
+      slash?.close();
       active=null;field=null;mirror=null;
       const freshly=unpack().filter(b=>b.start>=prev.start && b.end<=prev.end);
       if(!freshly.length)return;
@@ -367,6 +373,7 @@
       mathView?.schedule();options.onOutlineChange?.();
     }
     function draw(edit, focus=false, preferTable=true) {
+      slash?.close();
       closeImagePreview?.(); clearImageSelection();
       outlineJump=null;
       options.onOutlineChange?.();
@@ -414,7 +421,7 @@
       }
       draw(true,focus,preferTable);
     }
-    function inputChange() {
+    function inputChange(inputType) {
       if(!field || !active || composing)return;
       const raw=text.slice(active.start,active.end), before=normalize(raw);
       const d=difference(before,field.value);
@@ -430,14 +437,142 @@
         if(focusBlock && (focusBlock.start!==active.start || focusBlock.end!==active.end || focusBlock.type==='table')) draw(true,true);
       }
       if(typewriter)reveal('center');
+      if(!slash || !field)return;
+      const opening = !slash.open && d.inserted === '/' && d.from === d.oldEnd &&
+        (!inputType || inputType === 'insertText' || inputType === 'insertFromComposition');
+      if (opening) {
+        if (!slash.canOpen(field)) return;
+        const at=selection.head-1;
+        const block=parseBlocks().find(b=>b.start<=at && at<b.end);
+        if (['code_block','fence','yaml','sima_math_block','html_block','table'].includes(block?.type)) return;
+        slashStart = {at,entry:undo.at(-1)};
+      }
+      if (opening || slash.open) slash.update(field,caretRect(selection.head),opening);
     }
-    function sourcePoint(node, offset) {
+    // A command that was accepted is transient. Keep literal slashes in normal undo history.
+    function runSlash(id,token) {
+      if (!field || destroyed || composing || host.hidden || !slashStart) return;
+      readField();
+      const {at,entry}=slashStart, end=selection.head;
+      slashStart=null;
+      if (selection.anchor!==end || end!==at+token.length || text.slice(at,end)!==token) return;
+      const first=undo.lastIndexOf(entry);
+      let typed='';
+      const transient=first>=0 && undo.slice(first).every(change=>{
+        const pos=change.from-at, tail=pos+change.old.length;
+        if (pos<0 || tail>typed.length || typed.slice(pos,tail)!==change.old) return false;
+        typed=typed.slice(0,pos)+change.inserted+typed.slice(tail);
+        return true;
+      }) && typed===token;
+      beforeSelection=null;
+      if (transient) undo.splice(first);
+      write(at,end,'',{anchor:at,head:at},!transient);
+      if (id.startsWith('paragraph.')) return selectedAction(id);
+      draw(true,true);
+      if (id==='table.insert') selectedAction(id);
+      else options.onSlash(id,editTarget(at,at));
+    }
+    // Capture source offsets before a native menu or modal takes focus. Applying the
+    // result must never depend on the current DOM selection or a different editor.
+    function editTarget(from,to,cell=false) {
+      const snapshot=text;
+      const valid=()=>!destroyed && !host.hidden && !composing && text===snapshot;
+      return {text:snapshot,from,to,valid,parseBlocks,
+        apply(value,cursor) {
+          if (!valid()) return false;
+          beforeSelection=null;
+          pick(from,to);
+          replace(from,to,cell ? window.SimaTables.encode(value) : value,cursor);
+          return true;
+        }
+      };
+    }
+    function selectedTarget(target) {
+      if (target===field) {
+        if (field.selectionStart===field.selectionEnd) return;
+        readField();
+        return editTarget(...range());
+      }
+      if (target.matches('.sima-table-cell-input')) {
+        const offsets=activeTable?.table?.selectedTextRange(target);
+        if (offsets) return editTarget(activeTable.start+offsets[0],activeTable.start+offsets[1],true);
+        return;
+      }
+      const dom=window.getSelection();
+      if (!dom || dom.isCollapsed || !doc.contains(dom.anchorNode) || !doc.contains(dom.focusNode) ||
+          !dom.containsNode(target,true) || target.closest('textarea,button,.sima-table-block')) return;
+      const selected=renderedSelection(dom);
+      if (selected) return editTarget(...selected);
+    }
+    function writingTarget(rewrite) {
+      const focus=document.activeElement;
+      if (options.literal || composing || destroyed || host.hidden || focus===imageCaption) return;
+      if (focus?.matches('.sima-table-cell-input')) {
+        const cell=activeTable?.table?.selectedTextRange(focus,!rewrite);
+        if (!cell) return;
+        const from=activeTable.start+cell[0], to=activeTable.start+cell[1];
+        if (rewrite && !text.slice(from,to).trim()) return;
+        return editTarget(rewrite?from:to,to,true);
+      }
+      let offsets;
+      if (focus===field && field) {
+        readField();
+        offsets=range();
+      } else {
+        const dom=window.getSelection();
+        if (dom && !dom.isCollapsed && doc.contains(dom.anchorNode) && doc.contains(dom.focusNode)) {
+          if (dom.anchorNode.parentElement?.closest('.sima-table-block') ||
+              dom.focusNode.parentElement?.closest('.sima-table-block')) return;
+          offsets=renderedSelection(dom);
+        }
+      }
+      if (rewrite) {
+        if (offsets && text.slice(...offsets).trim()) return editTarget(...offsets);
+        return;
+      }
+      // Writing always inserts. A selection is replaced only by the rewrite command.
+      if (!offsets && text) return;
+      const at=offsets?.[1] ?? 0;
+      return editTarget(at,at);
+    }
+    function renderedSelection(dom) {
+      if (!dom.rangeCount) return;
+      const r=dom.getRangeAt(0);
+      let from=sourcePoint(r.startContainer,r.startOffset,true), to=sourcePoint(r.endContainer,r.endOffset,true);
+      if (from==null || to==null || from>=to) return;
+      // Dragging past a formatted span includes the visible word but not its
+      // closing Markdown delimiter. Include paired syntax only when crossing it.
+      function extend(node,offset,other,opening) {
+        if (node.nodeType!==Node.TEXT_NODE || offset!==(opening?0:node.length)) return;
+        const tags={STRONG:/^(\*\*|__)/,EM:/^([*_])/,S:/^~~/,MARK:/^==/,CODE:/^\x60+/};
+        for (let el=node.parentElement; el && !el.contains(other); el=el.parentElement) {
+          if (el.tagName==='A') {
+            if (opening && text[from-1]==='[' && text.slice(from,to).includes('](')) from--;
+            else if (!opening && text.slice(from,to).includes('[')) {
+              const close=/^\]\((?:\\.|[^()\r\n]|\([^()\r\n]*\))*\)/.exec(text.slice(to));
+              if (close) to+=close[0].length;
+            }
+            break;
+          }
+          const syntax=tags[el.tagName];
+          if (!syntax) break;
+          const outside=opening ? text.slice(Math.max(0,from-12),from).split('').reverse().join('') : text.slice(to,to+12);
+          const mark=syntax.exec(outside)?.[0];
+          if (!mark || !text.slice(from,to).includes(mark)) break;
+          if (opening) from-=mark.length; else to+=mark.length;
+        }
+      }
+      extend(r.startContainer,r.startOffset,r.endContainer,true);
+      extend(r.endContainer,r.endOffset,r.startContainer,false);
+      return [from,to];
+    }
+    function sourcePoint(node, offset, strict=false) {
       const el=node?.nodeType===1?node:node?.parentElement;
       const wrapper=el?.closest('.sima-block');
       if(!wrapper || !doc.contains(wrapper))return null;
       const b=blocks.find(x=>x.node===wrapper);
       if(!b)return null;
-      if(el.closest('textarea'))return b.start;
+      if(el.closest('textarea'))return strict?null:b.start;
       const mapped=mapNodes(b);
       const found=mapped.find(x=>x.node===node);
       if(found)return b.start+found.positions[clamp(offset,0,found.positions.length-1)];
@@ -452,25 +587,66 @@
           if(previous)return b.start+previous.positions.at(-1);
         }
       }
-      return offset?b.end:b.start;
+      return strict ? null : offset?b.end:b.start;
     }
     // Build source positions only on demand. Markdown punctuation and link targets have no visible glyph.
     function mapNodes(b) {
       const raw=text.slice(b.start,b.end), result=[];
+      // Rendered entities such as &lt; occupy one glyph but several source characters.
+      const entities=/&(?:#(?:x[\da-f]+|\d+)|[a-z][a-z\d]+);/gi;
+      let decoded, offsets;
+      if (entities.test(raw)) {
+        entities.lastIndex=0;
+        offsets=[];
+        let cursor=0;
+        decoded=raw.replace(entities,(entity,at)=>{
+          const visible=window.SimaRender.unescape(entity);
+          while (cursor<at) offsets.push(cursor++);
+          for (let i=0;i<visible.length;i++) offsets.push(at+i);
+          cursor=at+entity.length;
+          return visible;
+        });
+        while (cursor<=raw.length) offsets.push(cursor++);
+      }
       let cursor=b.type==='yaml' ? (raw.match(/^[^\r\n]*(?:\r\n|\r|\n)/)?.[0].length || 0) : 0;
+      let lastWiki;
       const walker=document.createTreeWalker(b.node,NodeFilter.SHOW_TEXT);
       while(walker.nextNode()) {
         const node=walker.currentNode, parent=node.parentElement;
+        // An image has no text node for its alt text or path. The resize grip
+        // follows the image and identifies the exact end of its Markdown.
+        if (parent.classList.contains('sima-image-grip')) {
+          const end=imageEnd(parent);
+          if (end!=null && end>=b.start && end<=b.end) {
+            const layout=window.SimaRender.imageLayout.exec(raw.slice(end-b.start))[0];
+            cursor=Math.max(cursor,end-b.start+layout.length);
+          }
+          continue;
+        }
         if(parent.closest('button,textarea,.sima-image-caption,.sima-text-mirror,.sima-table-toolbar,svg,math'))continue;
         const str=node.data;
         // Markdown-it inserts formatting newlines between block elements.
         // Mapping those to source offsets skips the first row or list item.
         if (!str.trim() && parent.matches('.sima-block,ul,ol,li,blockquote,table,thead,tbody,tr') && str.includes('\n')) continue;
         if(!str || str==='\u200b')continue;
+        // In [[target|label]], only the label is visible. Search highlights
+        // may split its text across several nodes within the same anchor.
+        const wiki=parent.closest('a[data-wiki]');
+        if (wiki && wiki!==lastWiki) {
+          lastWiki=wiki;
+          const open=raw.indexOf('[[',cursor), end=raw.indexOf(']]',open+2), bar=raw.indexOf('|',open+2);
+          if (open>=0 && bar>open && bar<end && raw.slice(open+2,bar).trim()===wiki.dataset.link &&
+              raw.slice(bar+1,end).trim()===wiki.textContent) cursor=bar+1;
+        }
         let begin=raw.indexOf(str,cursor), positions=[];
-        if(begin>=0) {
+        if (decoded && !parent.closest('code,pre') && (begin<0 || str.includes('&'))) {
+          const start=offsets.indexOf(cursor);
+          const decodedStart=start<0 ? -1 : decoded.indexOf(str,start);
+          if (decodedStart>=0) positions=offsets.slice(decodedStart,decodedStart+str.length+1);
+        }
+        if (!positions.length && begin>=0) {
           for(let i=0;i<=str.length;i++)positions.push(begin+i);
-        } else {
+        } else if (!positions.length) {
           let at=cursor;
           for(let i=0;i<str.length;i++){const k=raw.indexOf(str[i],at);if(k<0){positions=[];break;}positions.push(k);at=k+1;}
           if(positions.length)positions.push(at);
@@ -824,7 +1000,7 @@
       return selectedAction(id,arg);
     }
     function syncVisible() {
-      if (host.hidden) { closeImagePreview?.(); clearImageSelection(); }
+      if (host.hidden) { slash?.close(); closeImagePreview?.(); clearImageSelection(); }
       if(!host.hidden && host.isConnected){
         for(const other of document.querySelectorAll('.sima-document#write'))if(other!==doc)other.removeAttribute('id');
         doc.id='write';
@@ -1050,6 +1226,14 @@
     on(viewport, 'contextmenu', e => {
       if (e.target === imageCaption) { e.stopPropagation(); return; }
       const grip = e.target.closest('.sima-sized-image')?.querySelector('.sima-image-grip');
+      if (!grip && !options.literal && !composing && options.onRewriteMenu && doc.contains(e.target)) {
+        const target=selectedTarget(e.target);
+        if (target && text.slice(target.from,target.to).trim()) {
+          e.stopPropagation();
+          options.onRewriteMenu({x:e.clientX,y:e.clientY},e.target,target);
+        }
+        return;
+      }
       if (!grip || composing || !options.onImageMenu) return;
       e.stopPropagation();
       const current = grip.closest('[data-image-align]')?.dataset.imageAlign;
@@ -1172,7 +1356,7 @@
       const commands=pendingActions;pendingActions=[];
       queueMicrotask(()=>{if(!destroyed)commands.forEach(f=>f());});
     });
-    on(viewport,'input',e=>{if(e.target===field && !e.isComposing)inputChange();});
+    on(viewport,'input',e=>{if(e.target===field && !e.isComposing)inputChange(e.inputType);});
     on(viewport,'select',e=>{if(e.target===field&&!composing)readField();}, {capture:true});
     on(viewport,'click',e=>{
       if(!source && !composing && e.button===0 && e.target.closest('.sima-end-entry')) {
@@ -1209,12 +1393,14 @@
       }
       const dom=window.getSelection();
       if(dom && !dom.isCollapsed && doc.contains(dom.anchorNode) && doc.contains(dom.focusNode)){
-        const anchor=sourcePoint(dom.anchorNode,dom.anchorOffset), head=sourcePoint(dom.focusNode,dom.focusOffset);
-        if(anchor!=null && head!=null){
-          const caret=document.createRange();
-          caret.setStart(dom.focusNode,dom.focusOffset);caret.collapse(true);
-          editAtClick(b,caret,anchor,head);return;
-        }
+        const selected=renderedSelection(dom);
+        if (!selected) return;
+        const r=dom.getRangeAt(0);
+        const forward=dom.anchorNode===r.startContainer && dom.anchorOffset===r.startOffset;
+        const [anchor,head]=forward ? selected : selected.reverse();
+        const caret=document.createRange();
+        caret.setStart(dom.focusNode,dom.focusOffset);caret.collapse(true);
+        editAtClick(b,caret,anchor,head);return;
       }
       const caret=rangeAtPoint(e.clientX,e.clientY);
       const inside=caret && box.contains(caret.startContainer);
@@ -1239,6 +1425,7 @@
     });
     on(viewport,'keydown',e=>{
       if(composing||e.isComposing||e.keyCode===229||e.defaultPrevented)return;
+      if(e.target===field && slash?.keydown(e))return;
       const key=e.key, cmd=e.metaKey&&!e.ctrlKey;
       if(e.ctrlKey && !e.metaKey && !e.altKey) {
         // Leave other Control bindings to Cocoa's text system.
@@ -1411,7 +1598,7 @@
       path:options.path, getText:()=>text, locate,
       replace:next=>replace(0,text.length,next,0)
     });
-    return {getText:()=>text,setText,getState,setState,focus,locate,outlineLocations,centeredHeading,goToHeading,goToBeginning,showSearchResult,action,setHighlights,
+    return {getText:()=>text,setText,getState,setState,focus,locate,writingTarget,outlineLocations,centeredHeading,goToHeading,goToBeginning,showSearchResult,action,setHighlights,
       refreshImages(wikiOnly = false){
         const selector = wikiOnly ? 'img[data-wiki-image]' : 'img[data-markdown-src]';
         for (const img of doc.querySelectorAll(selector)) {
@@ -1420,7 +1607,7 @@
         }
       },
       html:()=>options.literal ? '<pre>'+escape(text)+'</pre>' : window.SimaRender.exportWithDiagrams(text,renderOptions),
-      destroy(){destroyed=true;closeImagePreview?.();clearImageSelection();mathView?.destroy();detachScrollbar();filePreview?.destroy();events.abort();visibility.disconnect();for(const b of blocks)b.table?.destroy();host.replaceChildren();}
+      destroy(){destroyed=true;slash?.destroy();closeImagePreview?.();clearImageSelection();mathView?.destroy();detachScrollbar();filePreview?.destroy();events.abort();visibility.disconnect();for(const b of blocks)b.table?.destroy();host.replaceChildren();}
     };
   }
   window.SimaEditor={create};

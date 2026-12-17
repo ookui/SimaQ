@@ -6,7 +6,9 @@
     yellow:['黄色','#ffe780'], green:['绿色','#a7edaf'], blue:['蓝色','#a9daff'],
     pink:['粉色','#ffbcd6'], orange:['橙色','#ffc58b'], purple:['紫色','#d6c1ff'],
   };
+  const writingProviders = Object.freeze({codex:'Codex', gemini:'Gemini', claude:'Claude'});
   const defaults = {
+    writingProvider: 'codex',
     highlightColor: 'yellow',
     menuLanguage: 'system', appearance: 'system', lightTheme: 'Tana Light', darkTheme: 'Neutral Dark',
     typography: {}, bindings: {}, userCSS: '', autoHideYaml: true, graphJournals: false,
@@ -25,6 +27,9 @@
     ['edit.undo','撤销','编辑','Cmd+Z'], ['edit.redo','重做','编辑','Cmd+Shift+Z'],
     ['edit.cut','剪切','编辑','Cmd+X'], ['edit.copy','复制','编辑','Cmd+C'], ['edit.paste','粘贴','编辑','Cmd+V'], ['edit.selectAll','全选','编辑','Cmd+A'],
     ['edit.find','查找当前文档','编辑','Cmd+F'], ['search.workspace','搜索资料库','编辑','Cmd+Shift+F'], ['edit.link','插入链接…','编辑','Cmd+K'],
+    ['ai.write','AI 写作…','AI',''], ['ai.rewrite','AI 修改…','AI',''],
+    ...Object.entries(writingProviders).map(([key,name])=>['ai.provider.'+key,name,'AI','']),
+    ['ai.settings','AI 服务设置…','AI',''],
     ...[1,2,3,4,5,6].map(n=>['paragraph.h'+n,'标题 '+n,'段落','Cmd+'+n]),
     ['paragraph.paragraph','正文','段落','Cmd+0'], ['paragraph.quote','引用','段落',''],
     ['paragraph.bullet','无序列表','段落',''], ['paragraph.ordered','有序列表','段落',''], ['paragraph.task','任务列表','段落',''],
@@ -106,6 +111,9 @@
     return found;
   }
   function enabled(id, ctx) {
+    if (id === 'ai.write' || id === 'ai.rewrite') return !!ctx.markdown && !!ctx.hasEditor && !ctx.writing;
+    if (id === 'ai.settings') return !ctx.writing;
+    if (id.startsWith('ai.provider.')) return !ctx.writingBusy;
     if (id === 'file.wechatDraft') return !!ctx.markdown && !!ctx.hasEditor;
     if (id === 'navigate.back') return !!ctx.canBack;
     if (id === 'navigate.forward') return !!ctx.canForward;
@@ -126,6 +134,8 @@
       if (c.group === '主题' && c.id !== 'theme.settings') continue;
       const color = c.id.startsWith('highlight.') ? c.id.slice(10) : null;
       snapshot.push({...c,key:binding(c.id),
+        ...(c.id.startsWith('ai.provider.') ? {checked:c.id==='ai.provider.'+settings.writingProvider} : {}),
+        ...(['ai.provider.codex','ai.settings'].includes(c.id) ? {separatorBefore:true} : {}),
         ...(color ? {submenu:menuText('高亮颜色'),checked:settings.highlightColor===color} : {}),...(c.id==='view.graphJournals'?{checked:!!settings.graphJournals}:{})});
       if (c.id === 'theme.settings') {
         for (const [index, theme] of themes.entries()) {
@@ -178,7 +188,24 @@
     document.head.append(document.getElementById('sima-user-preferences'));
     document.dispatchEvent(new CustomEvent('sima:preferences',{detail:settings}));
   }
+  async function setWritingProvider(key) {
+    if (!Object.hasOwn(writingProviders,key) || host?.context?.().writingBusy) return;
+    const previous = settings.writingProvider;
+    if (key===previous) return;
+    function sync(value) {
+      settings.writingProvider=value;
+      const picker=dialog?.querySelector('[data-writing-provider]');
+      if (picker) picker.value=value;
+      document.dispatchEvent(new CustomEvent('sima:writing-provider',{detail:value}));
+    }
+    sync(key);
+    try { await rpc('setPrefs',{prefs:settings}); }
+    catch(e) { if (settings.writingProvider===key) sync(previous); error(e); }
+    await publishMenus();
+  }
   async function execute(id,arg) {
+    if(id.startsWith('ai.provider.'))return setWritingProvider(id.slice('ai.provider.'.length));
+    if(id==='ai.settings')return open('writing');
     if(id.startsWith('highlight.')) {
       const key=id.slice(10);
       if(!Object.hasOwn(highlightColors,key))return;
@@ -248,10 +275,58 @@
   function section(title,fields){return el('section',{class:'sq-section'},[el('h3',{text:title}),...fields]);}
   function open(initial='general') {
     const panel=modal(menuText('设置'),true), layout=el('div',{class:'sq-settings-layout'}), nav=el('nav',{class:'sq-settings-nav','aria-label':menuText('设置分类')}), main=el('div',{class:'sq-settings-main'});
-    const tabs=[['general','常规'],['appearance','外观'],['editor','编辑与阅读'],['images','图片目录'],['workspace','工作区'],['shortcuts','快捷键'],['templates','模板'],['help','主题说明']];
-    const render=id=>{main.replaceChildren();nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.section===id));if(id==='general')generalUI(main);if(id==='appearance')appearanceUI(main);if(id==='editor')editorUI(main);if(id==='images')imagesUI(main);if(id==='workspace')workspaceUI(main).catch(error);if(id==='shortcuts')shortcutsUI(main);if(id==='templates')templatesUI(main);if(id==='help')helpUI(main);};
+    const tabs=[['general','常规'],['appearance','外观'],['editor','编辑与阅读'],['writing','AI 写作'],['images','图片目录'],['workspace','工作区'],['shortcuts','快捷键'],['templates','模板'],['help','主题说明']];
+    const render=id=>{main.replaceChildren();nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.section===id));if(id==='general')generalUI(main);if(id==='appearance')appearanceUI(main);if(id==='editor')editorUI(main);if(id==='writing')writingUI(main);if(id==='images')imagesUI(main);if(id==='workspace')workspaceUI(main).catch(error);if(id==='shortcuts')shortcutsUI(main);if(id==='templates')templatesUI(main);if(id==='help')helpUI(main);};
     tabs.forEach(([id,label])=>nav.append(el('button',{'data-section':id,text:menuText(label),onclick:()=>render(id)})));
     layout.append(nav,main);panel.append(layout);render(tabs.some(t=>t[0]===initial)?initial:'appearance');
+  }
+  function writingUI(main) {
+    const providers = Object.entries(writingProviders);
+    const picker = select(settings.writingProvider,providers,setWritingProvider);
+    picker.dataset.writingProvider='';
+    const clients = {
+      codex:['Codex CLI · ChatGPT / Codex','https://developers.openai.com/codex/cli/'],
+      gemini:['Gemini CLI / Gemini.app','https://geminicli.com/docs/get-started/installation/'],
+      claude:['Claude Code CLI','https://code.claude.com/docs/en/quickstart']
+    };
+    const status = {}, login = {};
+    const rows = providers.map(([id,name])=>{
+      const [client,url]=clients[id];
+      const state=el('small',{'data-tool':id,'aria-live':'polite'});
+      status[id]=state;
+      const link=button(menuText('安装说明'),()=>rpc('openExternal',{url}).catch(error));
+      link.setAttribute('aria-label',name+' · '+menuText('安装说明'));
+      const copy=button(menuText('复制登录命令'),async()=>{
+        try {
+          const text=await rpc('writingLoginCommand',{provider:id});
+          if (!text) return check();
+          if (await rpc('copyText',{text})) notify(menuText('已复制。请在终端粘贴并运行，按提示登录。'));
+        } catch(e) { error(e); }
+      });
+      copy.setAttribute('aria-label',name+' · '+menuText('复制登录命令'));
+      copy.hidden=true;
+      login[id]=copy;
+      return el('div',{class:'sq-setting-row'},[el('span',{},[name,state]),copy,link]);
+    });
+    const refresh=button(menuText('重新检测'),check);
+    async function check() {
+      refresh.disabled=true;
+      try {
+        const available=await rpc('writingAvailability');
+        for (const [id] of providers) {
+          status[id].textContent=menuText(available[id] ? '已检测到' : '未检测到')+' · '+clients[id][0];
+          login[id].hidden=!available[id];
+        }
+      } catch(e) { error(e); }
+      finally { refresh.disabled=false; }
+    }
+    main.append(section(menuText('AI 写作'),[
+      row(menuText('写作服务'),picker,menuText('菜单和写作框共用此选择。调用失败时不会切换服务。'))
+    ]),section(menuText('命令行工具'),[
+      el('p',{class:'sq-hint',text:menuText('检测只检查工具是否存在。首次使用前，请登录相应服务。')}),
+      ...rows, el('div',{class:'sq-actions'},[refresh])
+    ]));
+    check();
   }
   function generalUI(main) {
     const control = select(settings.menuLanguage,[
@@ -384,8 +459,9 @@
     let cursor=null,output='';const regex=/\{\{\s*([^{}]+?)\s*\}\}/g;let match,last=0;
     while((match=regex.exec(text))){output+=text.slice(last,match.index);const key=match[1].trim();if(key==='cursor'){if(cursor===null)cursor=output.length;}else if(key==='date'||key.startsWith('date:')){output+=(key.slice(5)||'YYYY-MM-DD').replace(/YYYY|MM|DD|HH|mm/g,t=>local[t]);}else output+=values[key]??match[0];last=regex.lastIndex;}output+=text.slice(last);return {text:output,cursor:cursor===null?output.length:cursor};
   }
-  async function template(mode='create') {
+  async function template(mode='create',targetRange) {
     let items;try{items=await rpc('templateList');}catch(e){error(e);return;}
+    if(targetRange && !targetRange.valid()) return notify(menuText('笔记已变化，请重新选择写作位置。'));
     if(!Array.isArray(items))items=[];
     const panel=modal(mode==='insert'?'插入模板':'从模板新建',true), body=el('div',{class:'sq-template-body'}), controls=el('div',{class:'sq-template-controls'}), preview=el('pre',{class:'sq-template-preview',tabindex:'0'}),status=el('p',{class:'sq-shortcut-status','aria-live':'polite'});
     if(!items.length){body.append(el('p',{text:'模板目录中没有 Markdown 文件。请添加 .md 文件后重新打开。'}),button('打开模板目录',()=>rpc('templateFolder').catch(error)));panel.append(body);return;}
@@ -395,12 +471,13 @@
     const draw=()=>{preview.textContent=expandTemplate(active.text,values()).text;};
     const drawVariables=()=>{active=items.find(t=>t.name===picker.value)||items[0];custom={};variables.replaceChildren();[...new Set([...active.text.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map(m=>m[1].trim()))].filter(k=>!['title','cursor','date'].includes(k)&&!k.startsWith('date:')).forEach(k=>{custom[k]=el('input',{type:'text',placeholder:k,oninput:draw});variables.append(row(k,custom[k]));});draw();};
     title.oninput=()=>{filename.value=(title.value||'未命名笔记').replace(/[\/:]/g,'-')+'.md';draw();};controls.append(row('模板文件',picker),row('标题',title));if(mode!=='insert')controls.append(row('目标目录',directory),row('文件名',filename,'已有同名文件时可在此修改名称。'));controls.append(variables);
-    body.append(controls,el('div',{class:'sq-template-preview-wrap'},[el('h3',{text:'内容预览'}),preview]));panel.append(body,status,el('footer',{class:'sq-dialog-footer'},[button('取消',close),button(mode==='insert'?'插入':'新建',async()=>{const result=expandTemplate(active.text,values());try{if(mode==='insert')await host.run('template.insert',result);else{const name=filename.value.trim();if(!name||/[\/:]/.test(name))throw Error('请填写不含路径分隔符的文件名。');const target=directory.value.trim().replace(/\/$/,'');await host.run('template.create',{path:(target?target+'/':'')+name.replace(/(?:\.md)?$/i,'.md'),...result});}close();}catch(e){status.textContent=e.message||String(e);}},true)]));drawVariables();title.focus();title.select();
+    body.append(controls,el('div',{class:'sq-template-preview-wrap'},[el('h3',{text:'内容预览'}),preview]));panel.append(body,status,el('footer',{class:'sq-dialog-footer'},[button('取消',close),button(mode==='insert'?'插入':'新建',async()=>{const result=expandTemplate(active.text,values());try{if(targetRange)targetRange.apply(result.text,result.cursor);else if(mode==='insert')await host.run('template.insert',result);else{const name=filename.value.trim();if(!name||/[\/:]/.test(name))throw Error('请填写不含路径分隔符的文件名。');const target=directory.value.trim().replace(/\/$/,'');await host.run('template.create',{path:(target?target+'/':'')+name.replace(/(?:\.md)?$/i,'.md'),...result});}close();}catch(e){status.textContent=e.message||String(e);}},true)]));drawVariables();title.focus();title.select();
   }
   async function init(options) {
     host=options;
     try{const saved=await rpc('getPrefs');if(saved&&typeof saved==='object')Object.assign(settings,saved,{typography:{...saved.typography},bindings:{...saved.bindings}});}catch(e){error(e);}
     if (!Object.hasOwn(highlightColors,settings.highlightColor)) settings.highlightColor=defaults.highlightColor;
+    if (!Object.hasOwn(writingProviders,settings.writingProvider)) settings.writingProvider=defaults.writingProvider;
     if (!['system',...languages].includes(settings.menuLanguage)) settings.menuLanguage='system';
     for(const key of ['mouseScrollSpeed','trackpadScrollSpeed']) {
       if(![.5,.75,1,1.25,1.5,2,3].includes(settings[key]))settings[key]=defaults[key];
@@ -409,6 +486,6 @@
 
     return api;
   }
-  const api={init,effectiveLanguage,menuText,refreshMenuLanguage,imageFolder,open,palette,template,commands,binding,handleKey,settings,execute,close,reloadThemes,refreshCommands:publishMenus,expandTemplate,normalizeBinding:normalize,bindingConflicts:conflicts};
+  const api={init,effectiveLanguage,menuText,refreshMenuLanguage,imageFolder,open,palette,template,commands,binding,handleKey,settings,writingProviders,execute,close,reloadThemes,refreshCommands:publishMenus,expandTemplate,normalizeBinding:normalize,bindingConflicts:conflicts};
   global.SimaSettings=api;
 })(typeof window!=='undefined'?window:globalThis);

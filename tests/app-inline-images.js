@@ -22,6 +22,9 @@ await rpc('newFile', {path:note, text:source});
 await SimaShell.event('openPath', {path:note, newTab:true});
 const host = document.querySelector('#hosts .doc-host:not([hidden])');
 const viewport = host.querySelector('.sima-editor');
+// The outline is measured in the next frame and can resize the text column.
+// Compare the inline width before and after zoom in the same settled layout.
+await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const frames = [...host.querySelectorAll('.sima-sized-image')];
 check(frames.length === 3, '普通 SVG、PNG、Wiki SVG 均在 Markdown 中生成图片');
 for (const [index, frame] of frames.entries()) {

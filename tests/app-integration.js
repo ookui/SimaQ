@@ -118,8 +118,13 @@ await wait(()=>document.querySelector('.tab[aria-selected="true"]')?.title===rep
 ok(await rpc('readerTrusted',{path:report})===false,'HTML 报告初始禁用脚本');
 await SimaShell.event('openPath',{path:pdf,fragment:'page=2',newTab:true});
 await wait(()=>document.querySelector('.tab[aria-selected="true"]')?.title===pdf,'pdf tab did not open');
-await sleep(180);
-ok((await rpc('readerState')).page===2,'PDFKit 定位到第二页');
+// PDFKit posts its page change asynchronously after the view lays out.
+let page;
+for(let i=0; i<80 && page!==2; i++) {
+  await sleep(30);
+  page=(await rpc('readerState')).page;
+}
+ok(page===2,'PDFKit 定位到第二页');
 await SimaShell.run('navigate.back');
 await wait(()=>document.querySelector('.tab[aria-selected="true"]')?.title===report,'history did not restore HTML');
 ok(true,'后退回到 HTML 报告');

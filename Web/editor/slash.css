@@ -1,0 +1,39 @@
+.sima-slash-menu {
+  position: fixed;
+  z-index: 990;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 2px 6px #0001, 0 10px 32px #0002;
+  color: var(--text);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sima-slash-menu [role=option] {
+  display: grid;
+  grid-template-columns: 20px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  min-height: 33px;
+  border-radius: 6px;
+  scroll-margin-block: 5px;
+}
+.sima-slash-menu [aria-selected=true] { background: var(--shell-selected); }
+.sima-slash-menu [aria-hidden] {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.sima-slash-menu span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sima-slash-menu kbd { color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
+.sima-slash-menu [aria-selected=true] :is(kbd,[aria-hidden]),
+.sima-slash-menu [data-command=ai] [aria-hidden] { color: var(--accent); }
+@media print { .sima-slash-menu { display: none; } }

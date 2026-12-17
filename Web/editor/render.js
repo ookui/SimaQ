@@ -434,5 +434,5 @@
     await enhanceDiagrams(doc);
     return '<!doctype html>\n'+doc.documentElement.outerHTML;
   }
-  global.SimaRender={imageURL,imageLayout,parse,renderBlock,inline,render,referenceExcerpt,exportHTML:exportWithDiagrams,exportWithDiagrams};
+  global.SimaRender={unescape:md.utils.unescapeAll,imageURL,imageLayout,parse,renderBlock,inline,render,referenceExcerpt,exportHTML:exportWithDiagrams,exportWithDiagrams};
 })(globalThis);

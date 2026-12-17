@@ -132,7 +132,12 @@
     function pointerup(){dragAnchor=null;}
     function clickLink(e){const link=e.target.closest?.('a');if(!link || link.dataset.mathTarget)return;const target=link.dataset.link||link.getAttribute('href');if(target&&options.openLink){e.preventDefault();e.stopPropagation();options.openLink(target,{wiki:link.hasAttribute('data-wiki'),newTab:e.metaKey||e.ctrlKey});}}
     container.addEventListener('keydown',keydown);container.addEventListener('copy',copy);container.addEventListener('cut',cut);container.addEventListener('paste',paste);container.addEventListener('click',clickLink);document.addEventListener('pointerup',pointerup);render();
-    return {action,focus,syncImageSource(next,cell) {
+    return {action,focus,selectedTextRange(input,allowCaret=false) {
+      if (composing || rectangle || input !== cellAt()?.querySelector('textarea') || (!allowCaret && input.selectionStart === input.selectionEnd)) return;
+      const start = input._sourceRange?.start;
+      if (start == null) return;
+      return [start + encodedOffset(input.value,input.selectionStart),start + encodedOffset(input.value,input.selectionEnd)];
+    },syncImageSource(next,cell) {
       const parsed = parse(next);
       if (!parsed) return;
       raw = next; model = parsed;
@@ -148,6 +153,6 @@
       input.setSelectionRange(a,z,end<offset?'backward':'forward');sourceSelection(input);return covered;
     },update(next){const nextModel=parse(next);if(!nextModel)return;raw=next;model=nextModel;render();},getRaw:()=>raw,getSelection:()=>({...selected()}),select(top,left,bottom=top,right=left){anchor={row:top,column:left};active={row:top,column:left};rectangle={top:clamp(Math.min(top,bottom),0,model.rows.length-1),bottom:clamp(Math.max(top,bottom),0,model.rows.length-1),left:clamp(Math.min(left,right),0,model.columns-1),right:clamp(Math.max(left,right),0,model.columns-1)};paint();},destroy(){destroyed=true;document.removeEventListener('sima:menu-language',localizeToolbar);closeMenu();dragCleanup?.();container.removeEventListener('keydown',keydown);container.removeEventListener('copy',copy);container.removeEventListener('cut',cut);container.removeEventListener('paste',paste);container.removeEventListener('click',clickLink);document.removeEventListener('pointerup',pointerup);}};
   }
-  global.SimaTables={parse,splitRow,serialize,setCell,operate,parseTSV,copyRectangle,pasteRectangle,normalizeWidths,changeWidths,create,mount};
+  global.SimaTables={encode,parse,splitRow,serialize,setCell,operate,parseTSV,copyRectangle,pasteRectangle,normalizeWidths,changeWidths,create,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=global.SimaTables;
 })(typeof window!=='undefined'?window:globalThis);

@@ -18,6 +18,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     private let search = SearchService()
     private let reader = ReaderController()
     private let menus = ShellMenu()
+    private let writing = WritingAssistant()
     private let io = DispatchQueue(label:"SimaQ.workspace.operations",qos:.userInitiated)
     private var web:EditorWebView!
     private var window:WorkspaceWindow!
@@ -47,8 +48,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"simaq")
         config.setURLSchemeHandler(AssetHandler(workspace:workspace),forURLScheme:"simaq-asset")
         web = EditorWebView(frame:.zero,configuration:config)
-        web.onImageCommand = { [weak self] token, index in
-            self?.send("imageMenuAction",["token":token,"index":index])
+        web.onContextCommand = { [weak self] token, index in
+            self?.send("contextMenuAction",["token":token,"index":index])
         }
         web.navigationDelegate = self
         web.allowsMagnification = false
@@ -120,6 +121,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         var dir:ObjCBool = false
         guard fm.fileExists(atPath:url.path,isDirectory:&dir), dir.boolValue else { throw SQError.message("目录不存在：" + url.path) }
         try workspace.open(url)
+        writing.cancelCurrent()
         guard let canonical = workspace.root else {throw SQError.message("无法打开目录")}
         let startedAt = Date().timeIntervalSince1970 * 1000
         indexStartedAt = startedAt
@@ -155,6 +157,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         }
     }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
+        writing.cancelCurrent()
         shellReady = false
         reader.view.isHidden = true
         webView.reload()
@@ -229,6 +232,13 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         let cancelled:JSONObject = ["cancelled":true]
         switch method {
         case "bootstrap": done(boot)
+        case "writingAvailability": done(writing.availability())
+        case "writingLoginCommand": done(writing.loginCommand(args["provider"] as? String ?? "") ?? "")
+        case "writingGenerate":
+            let language = ShellMenu.language(for:data.read("preferences")["menuLanguage"] as? String)
+            writing.generate(args, language:language, reply:reply)
+        case "writingCancel":
+            done(writing.cancel(args["id"] as? String))
         case "chooseRoot","sampleRoot","openRecent":
             let selected:URL?
             if method == "sampleRoot" {selected = try data.sample()}
@@ -359,12 +369,12 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         case "openExternal":
             if let value = args["url"] as? String,let url = URL(string:value),["http","https","mailto"].contains(url.scheme?.lowercased() ?? "") {NSWorkspace.shared.open(url)}
             done()
-        case "prepareImageMenu":
+        case "prepareContextMenu":
             guard let x = args["x"] as? Double, let y = args["y"] as? Double,
                   let token = args["token"] as? String, let items = args["items"] as? [JSONObject] else {
-                throw SQError.message("图片菜单参数无效")
+                throw SQError.message("右键菜单参数无效")
             }
-            web.prepareImageMenu(at:NSPoint(x:x,y:y),token:token,actions:items)
+            web.prepareContextMenu(at:NSPoint(x:x,y:y),token:token,actions:items)
             done()
         case "exportImage","copyImage":
             guard let url = URL(string:args["url"] as? String ?? "") else { throw URLError(.badURL) }
@@ -438,6 +448,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     func windowShouldClose(_ sender:NSWindow)->Bool {
         if canClose || !shellReady {return true}; requestClose();return false
     }
+    func applicationWillTerminate(_ notification:Notification) { writing.cancelCurrent() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         if canClose || !shellReady {return .terminateNow}

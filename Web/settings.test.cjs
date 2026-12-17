@@ -12,6 +12,14 @@ test('command IDs are unique and default shortcuts have no conflict', () => {
   assert.ok(['应用','文件','编辑','段落','格式','表格','视图','导航','主题','窗口','帮助'].every(menu => api.commands.some(c => c.menu === menu)));
 });
 
+test('AI commands share a menu and a single default provider', async () => {
+  assert.equal(api.settings.writingProvider,'codex');
+  assert.deepEqual(api.commands.filter(c=>c.menu==='AI').map(c=>c.id),
+    ['ai.write','ai.rewrite','ai.provider.codex','ai.provider.gemini','ai.provider.claude','ai.settings']);
+  await api.execute('ai.provider.unknown');
+  assert.equal(api.settings.writingProvider,'codex');
+});
+
 test('key normalization compares native and recorded modifier order', () => {
   assert.equal(api.normalizeBinding('Cmd+Shift+Alt+K'), 'Cmd+Alt+Shift+K');
   assert.equal(api.normalizeBinding('⌘⇧k'), 'Cmd+Shift+K');

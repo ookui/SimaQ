@@ -1,16 +1,16 @@
 import AppKit
 import WebKit
 
-/// WebKit builds the image menu. Append editor actions without replacing the system items.
+/// WebKit builds the context menu. Append editor actions without replacing the system items.
 final class EditorWebView: WKWebView {
     private var pending: (point: NSPoint, items: [NSMenuItem])?
     private var tracking: (point: NSPoint, menu: NSMenu)?
-    var onImageCommand: ((String, Int) -> Void)?
+    var onContextCommand: ((String, Int) -> Void)?
 
-    func prepareImageMenu(at point: NSPoint, token: String, actions: [[String:Any]]) {
+    func prepareContextMenu(at point: NSPoint, token: String, actions: [[String:Any]]) {
         let items = actions.enumerated().compactMap { index, action -> NSMenuItem? in
             guard let title = action["title"] as? String else { return nil }
-            let item = NSMenuItem(title:title,action:#selector(imageCommand(_:)),keyEquivalent:"")
+            let item = NSMenuItem(title:title,action:#selector(contextCommand(_:)),keyEquivalent:"")
             item.target = self
             item.representedObject = token
             if action["copyFallback"] as? Bool == true { item.identifier = Self.copyFallback }
@@ -48,8 +48,8 @@ final class EditorWebView: WKWebView {
         super.didCloseMenu(menu,with:event)
     }
 
-    @objc private func imageCommand(_ sender: NSMenuItem) {
+    @objc private func contextCommand(_ sender: NSMenuItem) {
         guard let token = sender.representedObject as? String else { return }
-        onImageCommand?(token,sender.tag)
+        onContextCommand?(token,sender.tag)
     }
 }

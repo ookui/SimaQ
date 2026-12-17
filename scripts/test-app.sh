@@ -16,17 +16,28 @@ if [[ "${1:-}" == "--performance" ]]; then
 else
     export SIMAQ_TEST_ROOT="$testdir/fixture"
     cp -R Samples "$SIMAQ_TEST_ROOT"
-    phases=(app-integration app-restore app-preferences app-editing app-list-outdent app-caret app-wechat app-math app-file-previews app-inline-images app-image-drop app-image-end app-scroll-settings app-graph)
+    # Preferences repurposes the graph fixture folder as a journal. Check navigation first.
+    phases=(app-integration app-restore app-graph app-preferences app-editing app-list-outdent app-caret app-wechat app-math app-file-previews app-inline-images app-image-drop app-image-end app-scroll-settings app-writing)
+    if [[ "${1:-}" == "--writing" ]]; then phases=(app-writing); fi
     if [[ "${1:-}" == "--graph" ]]; then phases=(app-integration app-graph); fi
     if [[ "${1:-}" == "--image-drop" ]]; then phases=(app-image-drop app-inline-images); fi
     if [[ "${1:-}" == "--caret" ]]; then phases=(app-caret); fi
     if [[ "${1:-}" == "--list-outdent" ]]; then phases=(app-list-outdent); fi
 fi
+failed=()
 for phase in "${phases[@]}"; do
   export SIMAQ_TEST_OUTPUT="$testdir/$phase.json"
   export SIMAQ_TEST_SCRIPT="$PWD/tests/$phase.js"
-  "$app" || { cat "$SIMAQ_TEST_OUTPUT" 2>/dev/null; exit 1; }
+  if ! "$app"; then
+    failed+=("$phase")
+    cat "$SIMAQ_TEST_OUTPUT" 2>/dev/null || true
+    continue
+  fi
   cat "$SIMAQ_TEST_OUTPUT"
   echo
 done
 echo "Test results: $testdir"
+if (( ${#failed[@]} )); then
+  echo "Failed phases: ${failed[*]}" >&2
+  exit 1
+fi

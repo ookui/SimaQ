@@ -342,8 +342,8 @@
         });
       d.lastChild.append(b);
     }
-    setup?.(d);
-    const focus = d.querySelector('[autofocus],input:not([type=checkbox]),textarea,select') ||
+    setup?.(d,popup);
+    const focus = d.querySelector('[autofocus]') || d.querySelector('input:not([type=checkbox]),textarea,select') ||
       d.querySelector('.dialog-actions .primary') || d.querySelector('button');
     focus.focus();
     if (focus.tagName === 'INPUT' && focus.dataset.select) focus.select();
@@ -1312,6 +1312,12 @@
     clearTimeout(t.draftTimer);
     clearTimeout(t.saveTimer);
   }
+  function scheduleSave(t) {
+    stopTimers(t);
+    if (!t.dirty || t.slashVisible) return;
+    t.draftTimer = setTimeout(() => call(() => writeDraft(t)), 120);
+    if (!t.conflict) t.saveTimer = setTimeout(() => call(() => saveTab(t)), 1100);
+  }
   function onEdit(t) {
     if (t.silent || !t.editor) return;
     const text = t.editor.getText();
@@ -1319,11 +1325,8 @@
       ? !!text.trim() && text.trim() !== t.base.trim()
       : text !== t.base;
     if (t.dirty) t.preview = false;
-    stopTimers(t);
-    if (t.dirty) {
-      t.draftTimer = setTimeout(() => call(() => writeDraft(t)), 120);
-      if (!t.conflict) t.saveTimer = setTimeout(() => call(() => saveTab(t)), 1100);
-    } else if (!t.conflict) call(() => bufferTask(t, () => rpc('clearDraft', { path: t.path })));
+    scheduleSave(t);
+    if (!t.dirty && !t.conflict) call(() => bufferTask(t, () => rpc('clearDraft', { path: t.path })));
     renderTabs();
     renderStatus();
     if (active === t && isMd(t.path) && !outlineHidden) {
@@ -1366,20 +1369,43 @@
       return true;
     });
   }
-  let pendingImageMenu = null;
-  let imageMenuSerial = 0;
+  let pendingContextMenu = null;
+  let contextMenuSerial = 0;
   function prepareImageMenu(tab,point,image,items,useNative) {
     const url = image.currentSrc || image.src;
     if (url.startsWith('simaq-asset://workspace/')) {
       items.unshift(['复制图片', () => rpc('copyImage',{url})], ['导出图片…', () => rpc('exportImage',{url})]);
     }
     if (!useNative) { menu(point,items); return; }
-    const token = String(++imageMenuSerial);
-    pendingImageMenu = {token,tab,image,items};
-    call(() => rpc('prepareImageMenu',{
+    nativeContextMenu(tab,point,image,items);
+  }
+  function nativeContextMenu(tab,point,node,items) {
+    const token = String(++contextMenuSerial);
+    pendingContextMenu = {token,tab,node,items};
+    call(() => rpc('prepareContextMenu',{
       ...point,token,items:items.map(([label,,icon]) =>
         ({title:window.SimaSettings.menuText(label),checked:icon==='check',copyFallback:label==='复制图片'}))
     }));
+  }
+  function boundTarget(tab,target) {
+    const path=tab.path, workspace=generation;
+    const valid=()=>tab===active && tab.path===path && workspace===generation &&
+      !tab.conflict && !graphVisible() && target.valid();
+    return {...target,valid,apply(value,cursor) {
+      if (!valid() || !target.apply(value,cursor)) {
+        throw Error(window.SimaSettings.menuText('笔记已变化，请重新选择写作位置。'));
+      }
+    }};
+  }
+  function writing(target) {
+    if (!target.valid()) return toast(window.SimaSettings.menuText('笔记已变化，请重新选择写作位置。'));
+    return window.SimaWriting.open({target,dialog,dismissPopup,rpc});
+  }
+  function slashCommand(tab,id,selection) {
+    const target=boundTarget(tab,selection);
+    if (id==='ai') return writing(target);
+    if (id==='template.insert') return window.SimaSettings.template('insert',target);
+    if (id==='edit.link') return insertLink(target);
   }
   async function imageAsset(t, file) {
     const data = await new Promise((resolve, reject) => {
@@ -1414,6 +1440,12 @@
         onOutlineChange: () => { if (active === t) scheduleOutline(true); },
         isSearchActive: () => mode === 'search',
         onLink: (link, options) => call(() => followLink(t, link, options)),
+        onSlash: (id,selection) => call(() => slashCommand(t,id,selection)),
+        onSlashVisibility: visible => { t.slashVisible=visible; scheduleSave(t); },
+        onRewriteMenu: (point,node,selection) => {
+          const target=boundTarget(t,selection);
+          nativeContextMenu(t,point,node,[['AI 修改',()=>writing(target)]]);
+        },
         onImageMenu: (point,image,items,useNative) => prepareImageMenu(t,point,image,items,useNative),
         onAsset: isMd(t.path) ? (file) => imageAsset(t, file) : undefined,
       });
@@ -1544,7 +1576,7 @@
     persistSoon();
   }
   async function disposeTab(t) {
-    if (pendingImageMenu?.tab === t) pendingImageMenu = null;
+    if (pendingContextMenu?.tab === t) pendingContextMenu = null;
     stopTimers(t);
     await t.work.catch(() => {});
     t.referenceObserver?.disconnect();
@@ -2039,10 +2071,11 @@
       extra: f.name,
     }));
   }
-  async function insertLink() {
+  async function insertLink(target) {
     const t = active;
     if (!t?.editor) return;
     const list = await findFiles(t.path);
+    if (target && !target.valid()) return;
     const choice = await choiceList('插入文档链接', list, {
       action: '插入链接',
       placeholder: '搜索文件名、相对路径或文档标题',
@@ -2068,6 +2101,7 @@
       text = '[' + label.replace(/([\\\[\]])/g, '\\$1') + '](' +
         href.replaceAll('(', '%28').replaceAll(')', '%29') + ')';
     }
+    if (target) return target.apply(text);
     t.editor.focus();
     t.editor.action('insertText', text);
   }
@@ -2469,6 +2503,14 @@
   }
   async function run(id, arg) {
     const t = active;
+    if (id==='ai.write' || id==='ai.rewrite') {
+      if (!t?.editor || !isMd(t.path) || graphVisible() || popup || document.querySelector('.sq-backdrop')) return;
+      const rewrite=id==='ai.rewrite';
+      const selection=t.editor.writingTarget(rewrite);
+      if (!selection) return toast(window.SimaSettings.menuText(rewrite
+        ? '请先选择要修改的文字。' : '请先在正文中放置光标。'));
+      return writing(boundTarget(t,selection));
+    }
     if (id === 'edit.selectAll') {
       const target = document.activeElement;
       if (target?.matches('input,textarea:not(.cm-content)') && typeof target.select === 'function') return target.select();
@@ -2591,11 +2633,11 @@
       }), 165);
   }
   async function event(name, data = {}) {
-    if (name === 'imageMenuAction') {
-      const context = pendingImageMenu;
+    if (name === 'contextMenuAction') {
+      const context = pendingContextMenu;
       if (context?.token !== data.token) return;
-      pendingImageMenu = null;
-      if (context.tab === active && context.image.isConnected) call(context.items[data.index]?.[1]);
+      pendingContextMenu = null;
+      if (context.tab === active && context.node.isConnected) call(context.items[data.index]?.[1]);
       return;
     }
     if (name === 'workspaceOpened') return loadWorkspace(data);
@@ -2605,7 +2647,17 @@
         : openLinked(data.path, data.fragment, data.newTab);
     }
     if (name === 'filesChanged') return filesChanged(data.paths);
-    if (name === 'command') return execute(data.id, data.arg);
+    if (name === 'command') {
+      // Native shortcuts are dispatched even while a web dialog owns focus.
+      const writingBox=popup?.layer.querySelector('.sq-writing');
+      if (writingBox) {
+        if (data.id.startsWith('ai.provider.')) return execute(data.id);
+        if (data.id==='file.closeTab') return dismissPopup();
+        if (!writingBox.contains(document.activeElement) || !document.activeElement.matches('textarea') ||
+            !['edit.selectAll','edit.undo','edit.redo','edit.cut','edit.copy','edit.paste'].includes(data.id)) return;
+      }
+      return execute(data.id, data.arg);
+    }
     if (name === 'readerPosition' && active?.path === readerPath && data.path === readerPath) {
       active.state = data.state || data;
       persistSoon();
@@ -2652,7 +2704,7 @@
         return;
       }
       if (e.key === 'Tab') {
-        const tabStops = [...box.querySelectorAll('button:not(:disabled),input,textarea,select')].filter(
+        const tabStops = [...box.querySelectorAll('button:not(:disabled),input:enabled,textarea:enabled,select:enabled,summary')].filter(
           (el) => el.getClientRects().length,
         );
         if (e.shiftKey && e.target === tabStops[0]) {
@@ -2797,6 +2849,8 @@
       run,
       editor: () => graphVisible() ? null : active?.editor,
       context: () => ({
+        writing: !!popup?.layer.querySelector('.sq-writing'),
+        writingBusy: !!popup?.layer.querySelector('.sq-writing[aria-busy=true]'),
         graph: graphVisible(),
         path: graphVisible() ? '' : active?.path || '',
         root,

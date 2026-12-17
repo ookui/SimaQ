@@ -253,7 +253,7 @@ editor.setText(imageRef+' '+imageRef+'{width=240}');
 const realRpc=window.rpc;
 let additions, imageTransfer;
 window.rpc=(method,args)=>{
-  if (method==='prepareImageMenu') { additions=args; return Promise.resolve(true); }
+  if (method==='prepareContextMenu') { additions=args; return Promise.resolve(true); }
   if (method==='exportImage' || method==='copyImage') { imageTransfer={method,...args}; return Promise.resolve(true); }
   return realRpc(method,args);
 };
@@ -266,7 +266,7 @@ async function chooseImageAction(label) {
   await wait(()=>additions,'缺少图片菜单扩展');
   const index=additions.items.findIndex(item=>item.title===SimaSettings.menuText(label));
   ok(index>=0,'图片菜单提供 '+label);
-  await SimaShell.event('imageMenuAction',{token:additions.token,index});
+  await SimaShell.event('contextMenuAction',{token:additions.token,index});
 }
 try {
   for (const [label,align] of [['图片居中','center'],['图片居右','right'],['图片居左','left']]) {

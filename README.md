@@ -5,6 +5,8 @@ SimaQ 是一款 macOS 本地 Markdown 编辑器与资料阅读器。它沿用 Ty
 ## 能用它做什么
 
 - **写笔记与改表格**　在排版后的正文中点击段落即可编辑，也可切换全文源码模式。表格支持单元格编辑、增删行列，以及从电子表格粘贴矩形区域。公式和 Mermaid 图表在本地渲染。
+- **斜杠命令与 AI 写作**　在空行或空格后输入 `/`。用 `/temp` 插入模板，用 `/ai` 在光标处生成文字，或选中文字后右键选择「AI 修改」。发送前可查看附带的笔记内容，写入后可用 `⌘Z` 撤销。在顶部「AI」菜单或写作框选择 Codex、Gemini 或 Claude。选择会保留到下次启动，调用失败不会自动切换服务。
+- **AI 服务设置**　在「设置 → AI 写作」检查本机工具并查看安装说明。Codex 支持 ChatGPT、Codex 自带的命令行工具或独立 Codex CLI，Gemini 支持 Gemini CLI 或 Mac 版 Gemini 自带的 agy，Claude 需要 Claude Code CLI。使用前请登录所选服务。其余编辑功能可离线使用。
 - **搜索整个资料库**　按 `⌘⇧F` 跨文件搜索，按 `⌘F` 搜当前文档。输入“国产”或“國產”都能找到两种写法，点击结果会跳到原文。输入 `physical ai` 可找到 `physical-ai`，精确短语搜索保留分隔符。
 - **在笔记与原始资料间跳转**　按 `⌘K` 查找并插入工作区文件链接。Markdown、HTML 报告和 PDF 可在不同标签页打开，PDF 链接可定位到页。笔记底部的“引用此页”列出引用段落，可点回来源。
 - **整理日记与阅读界面**　用日历浏览日记，从模板创建笔记。主题可分别调整正文、表格和 YAML 的样式，也支持自定义 CSS。
@@ -46,7 +48,7 @@ SimaQ 是一款 macOS 本地 Markdown 编辑器与资料阅读器。它沿用 Ty
 `./scripts/package.sh` 会重新编译并在 `release/` 下生成两项：
 
 - `SimaQ.app` 可直接在 Finder 中双击打开。
-- `SimaQ-0.2.3-macOS-arm64.zip` 包含同一份 App、使用说明和源码。
+- `SimaQ-0.2.19-macOS-arm64.zip` 包含同一份 App、使用说明和源码。
 
 脚本会验证应用签名和 ZIP 完整性。应用采用本地临时签名，通过网络分发时，macOS 可能提示应用未经 Apple 公证。
 
@@ -57,7 +59,7 @@ node --test Web/editor/*.test.cjs
 ./scripts/test-core.sh
 ```
 
-在已登录的 Mac 桌面会话中，构建 App 后可运行 `./scripts/test-app.sh`，验证工作区操作、会话恢复、偏好设置和编辑流程。
+在已登录的 Mac 桌面会话中，构建 App 后可运行 `./scripts/test-app.sh`，验证工作区操作、会话恢复、偏好设置和编辑流程。单独测试斜杠命令和写作流程可运行 `./scripts/test-app.sh --writing`。测试使用合成笔记和模拟回复，不调用在线模型。
 
 ## 项目结构
 

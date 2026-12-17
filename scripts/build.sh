@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for name in editor render tables; do
+for name in editor render tables slash writing; do
   for ext in js css; do
     asset="Web/editor/$name.$ext"
     if [[ ! -s "$asset" ]]; then
