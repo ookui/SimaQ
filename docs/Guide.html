@@ -1,60 +1,81 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>SimaQ 使用说明</title><style>
-:root{color-scheme:light dark}body{font:16px/1.8 -apple-system,BlinkMacSystemFont,sans-serif;max-width:720px;padding:40px 28px;margin:auto}h1{letter-spacing:-.04em;font-size:40px}h2{font-size:21px;margin-top:34px}kbd,code{font:14px ui-monospace,monospace;background:#80978924;padding:2px 6px;border-radius:4px}li{margin:7px 0}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #80978955;text-align:left;padding:.55em .35em}</style>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimaQ 0.3.1 使用说明</title>
+<style>
+:root{color-scheme:light dark;--ink:#253435;--muted:#546566;--link:#146b5a;--line:#d5e1df;--bg:#fff;--tint:#eff6f3}
+@media(prefers-color-scheme:dark){:root{--ink:#e1e8e5;--muted:#abbdbb;--link:#8bdac3;--line:#384945;--bg:#1d2324;--tint:#27312f}}
+body{background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;max-width:780px;padding:48px 6vw 80px;margin:auto;overflow-wrap:anywhere}
+h1,h2{letter-spacing:-.02em;line-height:1.3}h1{font-size:36px;margin:.25em 0}h2{font-size:22px;margin:1.8em 0 .7em}
+header small{font:600 13px/1.5 ui-monospace,monospace;color:var(--link)}
+nav{display:flex;flex-wrap:wrap;gap:5px 20px;font-size:14px;padding:13px 0;border-block:1px solid var(--line)}
+a{color:var(--link);text-underline-offset:4px}p,ul,ol{margin:.75em 0}ol,ul{padding-inline-start:1.45em}
+kbd,code{font:14px/1.6 ui-monospace,monospace;background:var(--tint);padding:2px 5px;border-radius:4px}kbd{white-space:nowrap}
+li{margin:7px 0}li::marker{color:var(--link);font-weight:600}table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:.6em .5em}th{background:var(--tint)}td:first-child{width:26%}
+aside{border-left:3px solid var(--link);color:var(--muted);padding:.1em 1em;font-size:15px;margin-top:1em}
+@media print{body{padding:0}nav{display:none}h2{break-after:avoid}li,tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><small>SIMAQ　/　0.3.1　·　macOS</small>
 <h1>SimaQ 使用说明</h1>
-<p>首次打开请选择“示例资料库”，或按 <kbd>⌘O</kbd> 选择已有的本地文件夹。示例库会复制到可编辑目录，可放心试写。</p>
-<h2>用一份公司笔记开始</h2><ol>
-<li>打开「公司 / 富瀚微.md」。表格中点选单元格，用 Tab 前进。复制三行两列的电子表格数据，粘贴到第一个目标单元格，用 <kbd>⌘Z</kbd> 撤销。</li>
-<li>按 <kbd>⌘⇧F</kbd> 输入 <code>physical ai</code>。展开「归档 / 2025 / 富瀚微.md」，选择第二处命中。精确短语保留查询中的分隔符。</li>
-<li>在公司笔记中按 <kbd>⌘K</kbd>，输入“视觉”，选择 HTML 报告。打开报告后，点其中的“阅读访谈纪要第 2 页”。用工具栏的后退按钮返回。</li>
-<li>在「设置」切换浅色或深色外观。将表格字号调小，留意正文和左栏字号。点击页首的小号斜体 YAML 可编辑原文。</li>
+<p>按 <kbd>⌘O</kbd> 选择已有文件夹，Markdown 直接保存在原目录。想试用图片排版，请选择「文件 → 打开示例资料库」，再打开「图文排版.md」，试着调整三张图的位置与宽度。</p>
+<nav aria-label="目录"><a href="#images">图片排版</a><a href="#assets">图片文件</a><a href="#edit">正文与表格</a><a href="#ai">AI 写作</a><a href="#browse">阅读与搜索</a><a href="#settings">设置</a><a href="#export">预览与导出</a><a href="#install">安装</a></nav>
+</header>
+<main>
+<h2 id="images">把三张图排成一行</h2>
+<ol>
+<li><strong>插入第一张图。</strong>在正文空白行粘贴图片，或从 Finder 把图片拖到正文。图片单独占一行时可以参与排版。</li>
+<li><strong>并排。</strong>把第二张图拖到第一张图的右半边，看到右侧竖线后松手。再把第三张拖到两图之间的边缘，竖线会提示插入位置。已有的图片和从 Finder 拖入的文件都能这样放置。</li>
+<li><strong>换位与调宽。</strong>拖住图片主体移到另一张图的左侧或右侧即可换位。拖两列间的分隔线调整相邻列宽，右键选择「平均分配列宽」可恢复等宽。窗口变窄时图片会换行，保存的宽度比例保留。</li>
+<li><strong>拆行。</strong>将图片拖到目标图上沿或下沿的中间位置，等横线出现再松手，图片就会移到整行的上方或下方。也可右键选「移到下一行」。拖动中按 <kbd>Esc</kbd> 取消，完成后按 <kbd>⌘Z</kbd> 撤销。</li>
+<li><strong>写标注。</strong>单击图片，光标出现在图下，直接输入一行文字。按 <kbd>↩</kbd> 或 <kbd>Tab</kbd> 提交，按 <kbd>Esc</kbd> 取消本次编辑。用 <kbd>⌘F</kbd> 可以找到图下的标注。</li>
 </ol>
-<h2>斜杠命令与 AI 写作</h2>
-<p>在 Markdown 正文的行首或空格后输入 <kbd>/</kbd>，用方向键选择，按 <kbd>↩</kbd> 或 <kbd>Tab</kbd> 执行，也可直接点选。继续输入可以筛选命令，例如 <code>/temp</code> 插入模板、<code>/h2</code> 转为二级标题、<code>/bg</code> 插入表格。按 <kbd>Esc</kbd> 关闭菜单并保留已输入的字符。</p>
+<p>旧版 Feynman 的标题和说明合并显示成「标题 · 说明」，相同内容只显示一次。打开旧笔记不会批量改写文件。修改标注后，该图按单行保存。图片上方的引用栏可单独修改图片路径。</p>
+<p>双击图片打开大图，可缩放、拖动平移，按 <kbd>Esc</kbd> 返回。拖动图片四角可分别调整宽高，拖动左右边缘可等比例缩放。拖动时图片、标注和后文实时移动，松手后保存尺寸。双击缩放手柄可重置，右键选择「恢复原始比例」可消除拉伸。并排时拖动列间分隔线可调整两列宽度。</p>
+<aside><p>在 Markdown 源码中，每张图仍单独占一行。紧跟图片的 <code>&lt;!--fy-img:…--&gt;</code> 注释保存同行标识、宽度比例和标注。手工编辑时请保留注释，同组图片中间不要插入空行。其他编辑器可能只显示图片。</p></aside>
+<h2 id="assets">复制、保存和删除图片</h2>
+<p>在「文件 → Markdown 图片目录…」选择以笔记目录或工作区根目录为起点。默认子目录为 <code>attachments</code>。填写 <code>${filename}.assets</code> 后，「行业分析.md」的新图片会存入「行业分析.assets」。修改此设置不会移动旧文件。</p>
 <ul>
-<li><strong>选择服务</strong>　在顶部「AI」菜单选择 Codex、Gemini 或 Claude。勾选标记表示当前选择，初次默认为 Codex。菜单、写作框和「设置 → AI 写作」保持同步，重启后沿用上次选择。切换时保留已输入的要求，生成期间锁定服务。</li>
-<li><strong>插入新内容</strong>　在拟插入的位置输入 <code>/ai</code> 并回车，或选择「AI → AI 写作…」。已有选区时，菜单中的写作命令在选区末尾插入。输入写作要求，或选用续写、提炼要点、列提纲等常用指令，按 <kbd>⌘↩</kbd> 生成并插入。</li>
-<li><strong>修改选区</strong>　选中文字，右键选择「AI 修改」，或使用「AI → AI 修改…」。输入要求或点选润色、精简、扩写、纠错。生成后只替换原选区。在表格内选中单元格里的文字也可改写。</li>
-<li><strong>控制上下文</strong>　默认附带当前段落和前后各两个 Markdown 块，每侧最多 3,000 个 UTF-16 单元。整篇正文排除页首 YAML。无上下文时插入只发送写作要求，改写还会发送所选原文。可在发送前展开预览，查看附带的内容及写入位置。全文的附加上下文上限为 100,000 个 UTF-16 单元，超限时请改用附近段落或无上下文。</li>
+<li>在排版正文中选中带图段落复制，或右键「复制图片源码」，再粘贴到另一篇笔记，SimaQ 会在目标图片目录另存一份，更新路径。同页粘贴通常沿用已有引用。只复制纯文本路径或手工粘贴 Markdown 时，剪贴板没有原图数据。</li>
+<li>从正文移除图片并成功保存后，程序才会检查是否可回收。仅处理当前配置目录内符合 <code>simaq-UUID.扩展名</code> 命名规则、文件身份未改变的受管图片。仍被工作区文本文件或打开的草稿引用、扫描失败、文件已被替换时，保留文件。</li>
+<li>符合条件的原图移到系统废纸篓。外部原件、普通文件名的旧图、工作区 <code>references/</code> 下的图片不自动回收。检查范围限当前工作区，其他资料库如需共用图片，建议保留独立副本。</li>
 </ul>
-<p>在「AI → AI 服务设置…」可以检查本机命令行工具、打开各自的安装说明。检测结果只反映工具是否存在。首次使用时，点击对应服务旁的「复制登录命令」，在 Mac 的「终端」粘贴并运行，按提示登录。</p>
-<table><tr><th>服务</th><th>本机调用方式</th></tr>
-<tr><td>Codex</td><td>优先使用 ChatGPT 或 Codex 应用自带的工具，也可安装独立的 Codex CLI。</td></tr>
-<tr><td>Gemini</td><td>优先使用 Gemini CLI。未安装时使用 Mac 版 Gemini 自带的 agy，调用指定的 Gemini 模型。若该账号无权使用该模型，调用会失败。</td></tr>
-<tr><td>Claude</td><td>安装 Claude Code CLI，在终端运行 <code>claude</code> 并完成登录。</td></tr></table>
-<p>点击生成或按 <kbd>⌘↩</kbd> 时，写作要求及选定范围内的笔记内容会发送给所选服务。第三方客户端可能按其设置保留记录。调用失败时保留输入和原文，不会自动改用其他服务。生成中可按 <kbd>Esc</kbd> 取消，写入后按 <kbd>⌘Z</kbd> 一次撤销。若生成期间原文发生变化，编辑器保留新原文并显示生成结果，供你另行复制。</p>
-<h2>常用操作</h2><table><tr><th>操作</th><th>默认快捷键</th></tr><tr><td>打开目录 / 新建笔记 / 保存</td><td>⌘O / ⌘N / ⌘S</td></tr><tr><td>当前文档 / 全库搜索</td><td>⌘F / ⌘⇧F</td></tr><tr><td>插入链接 / 源码模式</td><td>⌘K / ⌘/</td></tr><tr><td>命令面板 / 设置</td><td>⌘⇧P / ⌘,</td></tr><tr><td>关闭 / 重开标签</td><td>⌘W / ⌘⇧T</td></tr></table>
-<p>菜单默认采用 macOS 首选语言。在「SimaQ → Settings… → General → Menu Language」（⌘,）可选择跟随系统、English、简体中文或繁體中文。选择立即生效，并在下次启动时保留。</p>
-<h2>日记目录</h2>
-<p>在「文件 → 日记目录…」选择当前工作区的根目录或子目录。设置按工作区保存。侧栏「今天」会打开所选目录的日历，列出该目录及其子目录中的日记。首次编辑某天的新日记时，文件会保存到所选目录。更改设置不会搬动旧文件。未配置的资料库继续自动识别 <code>LifeOS/journals</code>。</p>
-<h2>阅读与引用</h2>
-<p>在左侧目录中单击文件会替换当前标签页。按住 ⌘ 点击，或右键选择「在新标签页中打开」，可保留当前页面。目标文件已经打开时会切换到已有标签页。</p>
-<p>右侧大纲随正文滚动，高亮阅读区域中线所在的章节。点击大纲标题后，正文在标题上方留出约两到三行，按 ⌘⇧O 可收起或展开大纲。</p>
-<p>页首沿用左侧一级目录的配色。标题下方的小标签显示笔记所在的目录，例如 <code>Sources/companies</code> 下的笔记显示 <code># companies</code>。YAML 默认收起；将鼠标移到标题上方的细线可预览，移出元数据栏即收起。点击内容可编辑，点击细线可固定或收起。</p>
-<p>Markdown 页底的「引用此页」按来源笔记列出链接所在段落。点击段落，跳转到来源行。新增或修改笔记后，引用随索引更新。第一次打开旧资料库时会重建索引，期间结果会陆续出现。</p>
-<h2>搜索、主题与 Markdown</h2>
-<p>当前文档和工作区默认支持简繁互搜。搜「国产AI」可以找到「國產AI」和「国产-ai」，结果保留原文字形。精确短语也支持简繁互搜，但要求分隔符一致。要区分「产」和「產」，可开启正则表达式并输入要查的字形。</p>
-<p>搜索侧栏按文件分组。右侧数字统计正文命中次数，包含标题。同一行出现两次计两处。仅文件名或路径匹配时计为 0，仍可点开文件。每组先显示五处，点击组标题折叠，点击下方按钮展开更多。</p>
-<p>在「文件 → 工作区排除目录」添加或移除子目录。每个工作区单独保存，默认隐藏根目录下的 <code>_Meta</code>。取消排除后会重新建立该目录的搜索索引。</p>
-<p>在「主题 → Tana Light」启用 Typora 的 Tana 配色。字号、字体、表格和 YAML 样式在「主题 → 主题设置」调整。自定义 CSS 放在 <code>~/Library/Application Support/SimaQ/Themes/</code>，可在设置中打开此目录。</p>
-<p>LaTeX 行内公式写作 <code>$E=mc^2$</code> 或 <code>\(E=mc^2\)</code>。独立公式使用 <code>$$…$$</code> 或 <code>\[…\]</code>，定界符可另起一行。点入公式所在段落编辑源码，离开段落后显示排版。格式和段落菜单分别提供行内和独立公式。</p>
-<p>在「文件 → Markdown 图片目录」选择基准目录，填写 <code>images</code> 或 <code>${filename}.assets</code> 并保存。默认基准为笔记所在目录。新粘贴的图片写入所选目录。已有图片链接优先按原路径读取，找不到时从图片目录补找，例如 <code>分析.md</code> 中的 <code>![图](趋势.png)</code> 可读取 <code>images/趋势.png</code>。</p>
-<p>正文支持相对路径图片和 <code>![[图名.svg]]</code> 嵌入。单击图片，在正文中图片上方直接编辑该处的 Markdown 写法。双击图片按原始尺寸打开前景预览，原图宽度或高度超出预览框时显示减号，单击缩至完整显示，再点恢复 100%。原图能完整放下时显示加号，单击放大至 200%，再点恢复 100%。也可用 ⌘＋滚轮、触控板捏合或加减按钮缩放，按住图片拖动可平移，按 Esc 回到原处。图片文件名可以含空格。将鼠标移到图片上，左右拖动图片底角的 ↔ 即可等比缩放，双击 ↔ 恢复原尺寸。宽度以像素写在该处图片链接后，例如 <code>![趋势](images/趋势.png){width=360}</code>。右键点击图片可复制图片、导出本地原图，或选择图片居左、居中、居右。导出保留原文件的格式和分辨率。同一图片在不同位置可分别设置，例如 <code>![趋势](images/趋势.png){width=360}{align=center}</code>。</p>
-<h2>图片与数据文件</h2>
-<p>打开 SVG 时默认等比适应预览框，小图会自动放大，大图会缩小以完整显示；改变预览框大小时自动重新适配。仅设置 <code>viewBox</code> 的 SVG 按其坐标尺寸作为 100% 的参考，避免浏览器的默认小尺寸影响预览。</p>
-<p>在「视图 → 滚动速度…」（View → Scrolling Speed…）可分别设置鼠标滚轮和触控板速度，范围为 0.5×—3×，修改立即生效并保存。鼠标默认 1.5×，触控板默认 1×；选择 1× 使用系统速度。设置作用于侧栏、正文及图片预览，⌘＋滚轮缩放保持独立。也可在设置的「常规」中调整。</p>
-<p>目录中的 PNG、JPEG、GIF、WebP、TIFF 等图片可在标签页内打开，默认居中并适合窗口。双击在放大与适合窗口之间切换；普通滚轮和触控板双指滚动可平移，按住 ⌘ 再滚动可缩放。按住图片拖动可上下左右移动，也支持触控板捏合缩放。按 Escape 恢复适合窗口。工具栏提供缩放、适合窗口和 100% 显示。SVG 上方提供可调高度的预览区，支持缩放和适合窗口；编辑下方源码后，预览自动更新。双击 SVG 预览可打开前景大图，滚轮滚动图片，按住 ⌘ 滚轮缩放，按住图片拖动可平移，也支持触控板捏合。按 Escape 或关闭按钮返回，并恢复内嵌预览原来的缩放和滚动位置。</p>
-<p>JSON 上方显示可折叠的结构树，点击值可定位到下方源码编辑；“格式化 JSON”整理缩进，保留长整数的原始精度，并可撤销。CSV 上方显示内嵌表格，点击单元格可定位原文编辑，支持带引号的逗号、换行和空值。较长列表分批显示，点击“显示更多”继续浏览。仅打开预览不会重写文件。</p>
-<h2>资料库与偏好设置</h2><p>Markdown、HTML、PDF 和附件位于你打开的原目录。主题、模板、索引、标签页状态及恢复数据位于 <code>~/Library/Application Support/SimaQ</code>。设置中可以打开主题和模板目录。内置两份普通 Markdown 模板，可直接编辑。</p>
-<p>PDF 使用系统文本层检索，扫描 PDF 可阅读。HTML 使用作者的样式。打开含交互图表的本地报告后，可在文档菜单授予脚本信任，或撤销信任。修改报告文件后，原授权失效。</p>
-<h2>发布到微信公众号</h2><p>打开 Markdown 页面，在“文件”菜单或页面右上角“…”选择“发布到微信公众号…”，也可以在命令面板搜索该命令。首次使用时在微信公众平台扫码并选择账号。窗口会打开新文章，填入标题和正文，供你设置封面、摘要和原创声明，并自行保存或发表。非微信托管的图片在原位置标记，需在后台补入。两个复制按钮会提示复制结果，并尝试填入对应的空白栏。如果该栏已有内容，可以点击要插入的位置后按 ⌘V 粘贴。</p>
-<h2>安装与构建</h2><p>解压后双击 SimaQ.app，或拖入“应用程序”。开发环境需要 Xcode Command Line Tools（Swift 编译器和 macOS SDK）。源码在解压目录的 Source 中，在该目录执行 <code>./scripts/build.sh</code>。包含预构建编辑资源的源码包可离线构建。构建产物在 build/SimaQ.app。此包使用本机临时签名，未经过 Apple 公证。</p>
-
-<h2>0.1.0 验收记录 · 2026 年 11 月 13 日</h2>
-<table><tr><th>项目</th><th>本机结果</th></tr>
-<tr><td>应用包</td><td>Apple Silicon arm64 构建、临时签名与校验通过，依赖随包提供。</td></tr>
-<tr><td>文件与恢复</td><td>原生测试通过。覆盖原字节、混合换行、冲突与草稿、文件移动、外部改名识别和链接修复。外部改名由文件系统测试程序执行。</td></tr>
-<tr><td>Markdown 与表格</td><td>渲染断言、9 项表格测试和 7 项设置测试通过。已检查带中文和空格路径的本地附件可以嵌入导出 HTML。</td></tr>
-<tr><td>搜索性能</td><td>10,000 份 Markdown，约 208 MB。首次建索引 26.56 秒。含服务防抖的五项普通暖查询 p95 为 86–129 毫秒。正则及两字短查询为 1.64–1.66 秒。左栏绘制和建库期间输入延迟单列为未实测。</td></tr>
-<tr><td>窗口交互</td><td>独立 Reader 测试程序已编译，受限环境中的 WebKit 服务拒绝连接，在 HTML 加载阶段退出。端到端操作、重启恢复、系统中文候选窗、Typora 互开与打印均未取得通过记录。</td></tr></table>
-<p>在源码目录执行 <code>./scripts/test-core.sh</code> 和 <code>node --test Web/editor/*.test.cjs</code> 复测底层功能。在有桌面会话的 Mac 上执行 <code>./scripts/build.sh</code> 和 <code>./scripts/test-app.sh --all</code> 运行窗口编辑、重启及性能验收。系统输入法人工步骤见 <code>Source/tests/ime-readme.md</code>。</p>
+<h2 id="edit">正文、元数据和表格</h2>
+<p>点击段落编辑 Markdown，移开光标查看排版。用 <kbd>⌘/</kbd> 切换全文源码。列表中按 <kbd>Tab</kbd> 缩进、<kbd>⇧Tab</kbd> 提升级别。选中文字后按 <kbd>⌘⇧H</kbd> 切换高亮，颜色可在「格式」菜单选择。</p>
+<p>页首 YAML 默认收起。鼠标移到左上方细线可预览，按 <kbd>⌘⌥Y</kbd> 展开或收起。「设置 → 编辑与阅读」可修改默认状态。</p>
+<p>在行首或空格后输入 <kbd>/</kbd>，用方向键选择，按回车或 Tab 执行，也可点选。<code>/h2</code> 设置二级标题，<code>/temp</code> 插入模板，<code>/table</code> 或 <code>/bg</code> 插入表格。按 Esc 关闭菜单并保留输入内容。</p>
+<p>点表格单元格编辑，用 Tab 移到下一格。支持粘贴电子表格中的矩形区域。右键可增删、移动行列和设置列对齐。拖动列边界调整宽度，表格随宽度变化重新居中，双击分隔线可重置该列。</p>
+<h2 id="ai">AI 写作与修改</h2>
+<p>在「设置 → AI 写作」选择 Codex、Gemini 或 Claude。首次使用时检查本机工具，按安装说明配置客户端，再复制登录命令到终端执行。检测仅确认工具存在。</p>
+<ol>
+<li>输入 <code>/ai</code> 生成新段落，或选中文字后使用「AI 修改…」。</li>
+<li>选择「附近段落」「整篇正文」或「无上下文」。展开预览可核对发送内容。附近段落每侧最多附带 3,000 个 UTF-16 单元，整篇正文排除页首 YAML。改写时还会发送选区原文。</li>
+<li>按 <kbd>⌘↩</kbd> 将要求和选定文字发送给当前服务。可以停止或重新生成。核对结果后点「插入正文」或「替换选区」。原文已变化时会保留结果供复制。</li>
+</ol>
+<h2 id="browse">阅读与搜索</h2>
+<table><thead><tr><th>操作</th><th>默认用法</th></tr></thead><tbody>
+<tr><td>打开文件</td><td>单击侧栏文件替换当前普通标签，按住 ⌘ 点击在新标签中打开。已打开的文件切回原标签。</td></tr>
+<tr><td>标签与导航</td><td><kbd>⌘W</kbd> 关闭，<kbd>⌘⇧T</kbd> 重开。<kbd>⌘[</kbd> 后退，<kbd>⌘]</kbd> 前进。</td></tr>
+<tr><td>查找</td><td><kbd>⌘F</kbd> 查当前页，<kbd>⌘⇧F</kbd> 搜工作区。Markdown 排版正文和全库搜索支持简繁互搜。全库普通搜索可用 <code>physical ai</code> 查找 <code>physical-ai</code>。</td></tr>
+<tr><td>大纲和链接</td><td><kbd>⌘⇧O</kbd> 切换大纲，点击标题跳转。<kbd>⌘K</kbd> 插入链接。文尾「引用此页」按来源分组，显示引用页数和最多三段摘要。单击摘要回到对应行，点击摘要中的链接则打开链接目标。「导航 → 查看反向链接」可查看全部来源。<kbd>⌘G</kbd> 打开关系图。</td></tr>
+<tr><td>日记与排除目录</td><td>「文件 → 日记目录…」选择根目录或子目录，旧日记保留原位。「工作区排除目录…」管理文件树和检索范围。两项按工作区保存。</td></tr>
+</tbody></table>
+<p>PDF 可按文本层检索。HTML 报告保留作者样式，交互脚本可按文件授予信任，文件内容改变后需重新授权。SVG 可对照源码和图像预览。JSON 与 CSV 可从结构预览定位到源码，JSON 格式化保留长整数原文。</p>
+<h2 id="settings">设置与主题</h2>
+<p>按 <kbd>⌘,</kbd> 打开设置，按 <kbd>⌘⇧P</kbd> 搜索命令。「常规」可分别调整触控板和鼠标滚轮速度，并选择简体中文、繁體中文、English 或跟随系统的菜单语言。「快捷键」可录制组合键、检查冲突以及导入或导出 JSON。</p>
+<p>「外观」可独立设置浅色和深色主题、正文、各级标题、表格和 YAML 配色。修改后点「应用样式」。已有主题可通过「导入 CSS…」载入。原生控件读取 SimaQ 主题变量，例如 <code>--font-size</code> 和 <code>--h2-color</code>。网页选择器、CSS 动画和外部网页资源不会直接作用到原生控件。</p>
+<p>模板和主题存放在 <code>~/Library/Application Support/SimaQ/</code> 下，可从设置打开。模板支持 <code>{{title}}</code>、<code>{{date:YYYY-MM-DD}}</code>、<code>{{cursor}}</code> 和自定义字段。</p>
+<h2 id="export">完整排版预览与导出</h2>
+<p>原生正文可显示常用的 <code>$…$</code> 行内公式、<code>$$…$$</code> 独立公式和部分 Mermaid 图形。复杂公式、图表或代码高亮请用「视图 → 完整排版预览…」查看。预览和导出使用随包提供的 MathJax、Mermaid 等网页渲染库，与原生编辑视图可能有差异。</p>
+<p>在「文件」菜单导出 HTML、PDF 或打印。并排图片及标注会进入排版输出。选择「发布到微信公众号…」可在微信后台准备草稿，图片缺失处需补图，发布由本人在后台完成。</p>
+<h2 id="install">安装与构建</h2>
+<p>适用于 Apple Silicon、macOS 13 及以上版本。解压后打开 <code>SimaQ.app</code> 或拖入「应用程序」。发行包采用本机临时签名，未经过 Apple 公证。</p>
+<p>从源码构建需 Xcode Command Line Tools、macOS SDK 和 Rust 编译器 <code>rustc</code>，含 <code>aarch64-apple-darwin</code> 标准库。将独立仓库 NoteCore（ABI 1）放在源码根目录的同级目录，或把 <code>NOTECORE_DIR</code> 设置为该仓库的绝对路径。在源码根目录执行 <code>./scripts/build.sh</code>，产物为 <code>build/SimaQ.app</code>。应用已静态链接 NoteCore，运行时无需单独安装 NoteCore 或 Rust。</p>
+<p>主窗口和编辑器采用 Swift、AppKit、TextKit 与 SwiftUI。Rust 负责文本统计、JSON 和 CSV 扫描。HTML 阅读、完整排版预览、Markdown 导出和打印排版、微信公众号窗口仍使用 WebKit。</p>
+</main>
+</body>
+</html>

@@ -68,11 +68,16 @@ final class ImageReaderView: NSScrollView {
     private var restore: [String: Any]?
     private var imageSize = NSSize.zero
 
-    init?(url: URL, state: [String: Any]) {
+    var onExpand: (() -> Void)?
+    var fitLarger = false
+    convenience init?(url: URL, state: [String: Any]) {
         guard let image = NSImage(contentsOf: url) else { return nil }
+        self.init(image:image,url:url,state:state)
+    }
+    init?(image: NSImage, url: URL? = nil, state: [String:Any] = [:]) {
         super.init(frame: .zero)
         imageSize = image.size
-        if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+        if let url, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
            let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
            let height = properties[kCGImagePropertyPixelHeight] as? NSNumber {
@@ -99,7 +104,7 @@ final class ImageReaderView: NSScrollView {
         super.layout()
         guard contentSize.width > 0, contentSize.height > 0 else { return }
         if fitting {
-            let factor = max(minMagnification, min(1, contentSize.width / imageSize.width, contentSize.height / imageSize.height))
+            let factor = max(minMagnification, min(fitLarger ? maxMagnification : 1, contentSize.width / imageSize.width, contentSize.height / imageSize.height))
             if abs(magnification - factor) > 0.0001 { magnification = factor }
         }
         if let state = restore {
@@ -150,6 +155,7 @@ final class ImageReaderView: NSScrollView {
         centerSmallImage()
     }
     func toggleZoom(at point: NSPoint? = nil) {
+        if let onExpand { onExpand(); return }
         window?.makeFirstResponder(self)
         if fitting { zoom(max(1, magnification * 2) / magnification, at:point) }
         else { fit() }

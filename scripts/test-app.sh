@@ -1,43 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ "${1:-}" == "--all" ]]; then
-  "$0"
-  exec "$0" --performance
+./scripts/build.sh --acceptance
+folder="$(mktemp -d "${TMPDIR:-/tmp}/simaq-native-test.XXXXXX")"
+trap 'rm -rf "$folder"' EXIT
+export SIMAQ_TEST_HOME="$folder/settings" SIMAQ_SEARCH_INDEX_DIR="$folder/index" SIMAQ_TEST_ROOT="$folder/fixture"
+mkdir -p "$SIMAQ_TEST_ROOT" "$SIMAQ_TEST_HOME"
+touch "$SIMAQ_TEST_ROOT/.isolated-test"
+export SIMAQ_LAYOUT_OUTPUT="${SIMAQ_LAYOUT_OUTPUT:-$PWD/build/preview}"
+mkdir -p "$SIMAQ_LAYOUT_OUTPUT"
+if [[ "${1:-}" == --article || "${1:-}" == --all ]]; then export SIMAQ_TEST_ARTICLE=1; fi
+if [[ "${1:-}" == --all ]]; then
+  ./tests/Editor/run.sh
+  ./tests/Navigation/run.sh
+  ./tests/Settings/run.sh
 fi
-app="$PWD/build/SimaQ.app/Contents/MacOS/SimaQ"
-testdir="$(mktemp -d "${TMPDIR:-/tmp}/simaq-acceptance.XXXXXX")"
-export SIMAQ_TEST_HOME="$testdir/state"
-export SIMAQ_SEARCH_INDEX_DIR="$testdir/index"
-if [[ "${1:-}" == "--performance" ]]; then
-    export SIMAQ_TEST_ROOT="$testdir/corpus"
-    python3 benchmarks/generate_corpus.py "$SIMAQ_TEST_ROOT"
-    phases=(app-search-timing)
-else
-    export SIMAQ_TEST_ROOT="$testdir/fixture"
-    cp -R Samples "$SIMAQ_TEST_ROOT"
-    # Preferences repurposes the graph fixture folder as a journal. Check navigation first.
-    phases=(app-integration app-restore app-graph app-preferences app-editing app-list-outdent app-caret app-wechat app-math app-file-previews app-inline-images app-image-drop app-image-end app-scroll-settings app-writing)
-    if [[ "${1:-}" == "--writing" ]]; then phases=(app-writing); fi
-    if [[ "${1:-}" == "--graph" ]]; then phases=(app-integration app-graph); fi
-    if [[ "${1:-}" == "--image-drop" ]]; then phases=(app-image-drop app-inline-images); fi
-    if [[ "${1:-}" == "--caret" ]]; then phases=(app-caret); fi
-    if [[ "${1:-}" == "--list-outdent" ]]; then phases=(app-list-outdent); fi
-fi
-failed=()
-for phase in "${phases[@]}"; do
-  export SIMAQ_TEST_OUTPUT="$testdir/$phase.json"
-  export SIMAQ_TEST_SCRIPT="$PWD/tests/$phase.js"
-  if ! "$app"; then
-    failed+=("$phase")
-    cat "$SIMAQ_TEST_OUTPUT" 2>/dev/null || true
-    continue
-  fi
-  cat "$SIMAQ_TEST_OUTPUT"
-  echo
-done
-echo "Test results: $testdir"
-if (( ${#failed[@]} )); then
-  echo "Failed phases: ${failed[*]}" >&2
-  exit 1
-fi
+build/Acceptance.app/Contents/MacOS/SimaQ

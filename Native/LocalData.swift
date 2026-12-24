@@ -46,7 +46,22 @@ final class LocalData {
     }
     func sample() throws -> URL {
         let target = directory.appendingPathComponent("SimaQ 示例资料库", isDirectory: true)
-        if !fm.fileExists(atPath: target.path) { try fm.copyItem(at: resources.appendingPathComponent("Samples"), to: target) }
+        let source = resources.appendingPathComponent("Samples")
+        if !fm.fileExists(atPath: target.path) {
+            try fm.copyItem(at:source,to:target)
+        } else if (try? target.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink) == false {
+            // Older sample libraries may contain the user's own changes. Only
+            // add this example when neither of its names has been taken.
+            let note = "图文排版.md", images = "示例图片"
+            let names = try fm.contentsOfDirectory(atPath:target.path)
+            if !names.contains(note), !names.contains(images),
+               fm.fileExists(atPath:source.appendingPathComponent(note).path),
+               fm.fileExists(atPath:source.appendingPathComponent(images).path) {
+                for item in [images,note] {
+                    try fm.copyItem(at:source.appendingPathComponent(item),to:target.appendingPathComponent(item))
+                }
+            }
+        }
         return target
     }
 }

@@ -637,6 +637,7 @@ final class Workspace {
             let files = Set(try entries().filter { !$0.dir }.map(\.path))
             var pages = Set<String>(), firstRows = [WSRow](), extraRows = [WSRow]()
             var selected = [String:[Int:[WSRow]]]()
+            let all = args["all"] as? Bool == true
             for row in candidates {
                 guard let source = row["path"] as? String, source != target, files.contains(source),
                       !hiddenFolders.contains(where:{ wsUnder(source,$0) }),
@@ -645,13 +646,13 @@ final class Workspace {
                 guard resolve(raw,wiki:wiki,from:source,files:files).paths == [target] else { continue }
                 let first = pages.insert(source).inserted
                 if selected[source]?[line] == nil {
-                    if first && firstRows.count < 3 { firstRows.append(row) }
+                    if all || (first && firstRows.count < 3) { firstRows.append(row) }
                     else if !first && extraRows.count < 2 { extraRows.append(row) }
                     else { continue }
                 }
                 selected[source,default:[:]][line,default:[]].append(["raw":raw,"wiki":wiki])
             }
-            let previews: [WSRow] = (firstRows + extraRows).prefix(3).map { row in
+            let previews: [WSRow] = (firstRows + extraRows).prefix(all ? firstRows.count : 3).map { row in
                 var preview = row
                 if let source = row["path"] as? String, let line = row["line"] as? Int {
                     preview["targets"] = selected[source]?[line]

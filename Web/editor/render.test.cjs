@@ -1,6 +1,8 @@
 const assert=require('node:assert/strict');
 require('./render.js');
 const r=global.SimaRender;
+assert.match(r.render('<mark data-hl="person">重要</mark>'),/<mark style="background-color:#edf0d7;color:#202124">重要<\/mark>/);
+assert.doesNotMatch(r.render('<mark data-hl="person" onclick="bad()">内容</mark>'),/<mark[^>]*onclick/);
 const s='---\ntitle: 示例\n---\n\n# Heading\n\n[链接][ref] [[目录/文档|标签]] [^a]\n\n[ref]: https://example.com\n\n[^a]: 注释\n\n- [x] 完成\n\n| 一 | 二 |\n| --- | --- |\n| 1 | 2 |\n\n```js\n<script>\n```\n\n$$\nx^2\n$$';
 const blocks=r.parse(s); for(const b of blocks) assert.equal(s.slice(b.start,b.end),b.source);
 assert.deepEqual(blocks.filter(b=>['yaml','heading','table','fence','sima_math_block'].includes(b.type)).map(b=>b.type),['yaml','heading','table','fence','sima_math_block']);

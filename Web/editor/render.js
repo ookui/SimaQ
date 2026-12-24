@@ -4,7 +4,14 @@
   if (!factory) throw new Error('markdown-it is required');
   const md = factory({html:true, linkify:true, breaks:true});
   const esc = md.utils.escapeHtml;
+  const legacyHighlights = new Map(Object.entries({
+    person:'#edf0d7',mom:'#fcecd3',investlog:'#ddf3ec',org:'#e5eefe',
+    books:'#e8eef6',event:'#efebf7',insight:'#f3ecf5',project:'#f8eaf2',
+    yellow:'#ffe780',green:'#a7edaf',blue:'#a9daff',pink:'#ffbcd6',orange:'#ffc58b',purple:'#d6c1ff'
+  }));
   const safeTag = html => html.replace(/<!--[\s\S]*?-->|<[^>]*>/g, tag => {
+    const named = /^<mark data-hl="([a-z]+)">$/.exec(tag);
+    if (named && legacyHighlights.has(named[1])) return '<mark style="background-color:'+legacyHighlights.get(named[1])+';color:#202124">';
     if (/^<mark style="background-color:#[0-9a-f]{6};color:#202124">$/i.test(tag)) return tag;
     if (/^<\/?(?:b|strong|i|em|s|del|u|sub|sup|mark|kbd|p|div|span|blockquote|ul|ol|li|table|thead|tbody|tr|th|td|details|summary|br|hr)\s*\/?\s*>$/i.test(tag)) return tag;
     return esc(tag);

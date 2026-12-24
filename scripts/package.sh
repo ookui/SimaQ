@@ -7,7 +7,13 @@ name="SimaQ-${version}-macOS-arm64"
 mkdir -p release
 stage=$(mktemp -d "${TMPDIR:-/tmp}/simaq-package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/$name/Source"
+mkdir -p "$stage/$name/Source" "$stage/$name/NoteCore"
+# Package only the tracked source layout, never a local toolchain or build tree.
+core="${NOTECORE_DIR:-$(dirname "$PWD")/NoteCore}"
+for item in Editor Tests include src; do
+  rsync -a --exclude .DS_Store "$core/$item/" "$stage/$name/NoteCore/$item/"
+done
+cp "$core"/{build.sh,Cargo.toml,README.md} "$stage/$name/NoteCore/"
 ditto build/SimaQ.app "$stage/$name/SimaQ.app"
 cp docs/Guide.html "$stage/$name/使用说明.html"
 cp README.md "$stage/$name/Source/README.md"

@@ -514,7 +514,7 @@ final class SearchService {
 
 /// The index uses one scalar per group. The matcher uses the whole group on
 /// the original text so even variants with different UTF-16 widths locate correctly.
-private struct ChineseSearchForms {
+struct ChineseSearchForms {
     static let shared = ChineseSearchForms()
     private let representatives: [Unicode.Scalar:Unicode.Scalar]
     private let alternatives: [Unicode.Scalar:String]
