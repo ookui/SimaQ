@@ -354,15 +354,16 @@ import AppKit
             return
         }
         var rows = [NavigationRow]()
-        func append(_ list:[[String:Any]],depth:Int) {
+        func append(_ list:[[String:Any]],depth:Int,sectionTint:NSColor? = nil) {
             for node in list {
                 guard let path = node["path"] as? String, let name = node["name"] as? String else { continue }
                 let branch = node["dir"] as? Bool == true, open = branch && expanded.contains(path)
                 let symbol = depth == 0 ? colors.index(path).map{NavigationFolderStyles.symbols[$0]} : nil
                 let icon = branch ? (symbol ?? (open ? "folder.fill" : "folder")) : NavigationRow.fileIcon(path)
-                rows.append(NavigationRow(title:name,path:path,icon:icon,tint:branch ? colors.tint(path) : nil,
+                let tint = depth == 0 && branch ? colors.tint(path) : sectionTint
+                rows.append(NavigationRow(title:name,path:path,icon:icon,sectionTint:tint,
                                           indent:depth + (branch ? 0 : 1),branch:branch,expanded:open,action:branch ? .folder : .open))
-                if open { append(node["children"] as? [[String:Any]] ?? [],depth:depth+1) }
+                if open { append(node["children"] as? [[String:Any]] ?? [],depth:depth+1,sectionTint:tint) }
             }
         }
         append(tree,depth:0)

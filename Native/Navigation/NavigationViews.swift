@@ -6,7 +6,7 @@ struct NavigationRow {
     var path: String = ""
     var subtitle: String = ""
     var icon: String = ""
-    var tint: NSColor?
+    var sectionTint: NSColor?
     var resultCount: Int?
     var indent: Int = 0
     var branch: Bool = false
@@ -114,14 +114,14 @@ struct NavigationFolderStyles {
         icon.image = row.icon.isEmpty ? nil : NSImage(systemSymbolName:row.icon,accessibilityDescription:nil)
         iconBackground.isHidden = row.action != .folder
         if row.action == .folder {
-            let tint = row.tint ?? theme.accent
+            let tint = row.sectionTint ?? theme.accent
             icon.contentTintColor = theme.isDark ? tint.blended(withFraction:0.39,of:.white) ?? tint : tint
             iconBackground.layer?.backgroundColor = tint.withAlphaComponent(theme.isDark ? 0.18 : 0.11).cgColor
         } else {
             switch (row.path as NSString).pathExtension.lowercased() {
             case "html","htm": icon.contentTintColor = theme.color("tana-mom",theme.muted)
             case "pdf": icon.contentTintColor = theme.color("tana-project",theme.muted)
-            default: icon.contentTintColor = row.tint ?? theme.muted
+            default: icon.contentTintColor = theme.muted
             }
         }
         count.isHidden = row.resultCount == nil
@@ -309,6 +309,7 @@ struct NavigationFolderStyles {
         let view = makeView(withIdentifier:id,owner:self) as? NavigationRowView ?? NavigationRowView(frame:.zero)
         view.identifier = id
         view.kind = kind
+        view.sectionTint = rows[row].sectionTint
         view.hovered = hoveredRow == row
         view.needsDisplay = true
         return view

@@ -141,24 +141,40 @@ import AppKit
         let menu = tree.context?(tree.rows[tree.selectedRow])
         precondition(menu?.item(withTitle:"在新标签页中打开") != nil && menu?.item(withTitle:"移入废纸篓…") != nil)
         precondition(folderRefresh > 0 && navigation.pageAccent("产业.md") == nil)
-        checkColor(navigation.pageAccent("Sources/文档.md"),NativeTheme.parseColor("#306bd6")!)
+        let sources = NativeTheme.parseColor("#306bd6")!
+        let lifeOS = NativeTheme.parseColor("#198468")!
+        let blueSelection = theme.sidebar.blended(withFraction:0.14,of:sources)!
+        let greenSelection = theme.sidebar.blended(withFraction:0.14,of:lifeOS)!
+        checkColor(navigation.pageAccent("Sources/文档.md"),sources)
         let directory = tree.rows.firstIndex { $0.path == "Sources" }!
         let document = tree.selectedRow
         let selected = row(tree,document)
         precondition(tree.selectionHighlightStyle == .none && selected.isSelected)
-        checkColor(color(selected),theme.selected)
+        checkColor(color(selected),blueSelection)
         checkColor(label(tree,document).textColor,theme.selectedText)
         let hoverEvent = hover(tree,directory)
         precondition(row(tree,directory).hovered)
         checkColor(color(row(tree,directory)),theme.hover)
         tree.select(directory)
-        checkColor(color(row(tree,directory)),theme.selected)
+        checkColor(color(row(tree,directory)),blueSelection)
         _ = hover(tree,document)
         checkColor(color(row(tree,document)),theme.hover)
         tree.mouseExited(with:hoverEvent)
         precondition(!row(tree,document).hovered)
-        tree.select(document)
-        print("通过：文件和目录主题色、选中与悬停背景实际像素、移出和目录色回调")
+        let diary = "LifeOS/Journals/2024-02-29.md"
+        navigation.reveal(diary)
+        checkColor(color(row(tree,tree.selectedRow)),greenSelection)
+        let cell = tree.view(atColumn:0,row:tree.selectedRow,makeIfNecessary:true) as! NavigationCell
+        checkColor(cell.imageView?.contentTintColor,theme.muted)
+        for folder in ["LifeOS/Journals","LifeOS"] {
+            tree.select(tree.rows.firstIndex { $0.path == folder }!)
+            checkColor(color(row(tree,tree.selectedRow)),greenSelection)
+        }
+        navigation.reveal("产业.md")
+        checkColor(color(row(tree,tree.selectedRow)),theme.selected)
+        navigation.reveal("Sources/文档.md")
+        checkColor(color(row(tree,tree.selectedRow)),blueSelection)
+        print("通过：跨板块切换、嵌套目录与文件选中色、根目录默认色、文件图标和悬停背景")
         var response: (String,[NavigationRow])?
         navigation.shouldLoadBacklinks = { _ in false }
         navigation.onBacklinks = { response = ($0,$1) }
@@ -288,6 +304,10 @@ import AppKit
         let state = navigation.session
         precondition(JSONSerialization.isValidJSONObject(state))
         navigation.showFiles()
+        navigation.reveal(diary)
+        host.layoutSubtreeIfNeeded()
+        checkColor(color(row(tree,tree.selectedRow)),dark.sidebar.blended(withFraction:0.20,of:lifeOS)!)
+        checkColor(label(tree,tree.selectedRow).textColor,dark.selectedText)
         navigation.session = state
         try await wait("会话恢复") { searchTable.rows.first?.path == "Sources/文档.md" }
         print("通过：简繁混搜、更多命中、原文坐标、编辑中搜索、刷新与会话恢复")

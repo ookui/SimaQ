@@ -5,9 +5,11 @@ import AppKit
 enum NavigationKind {
     case standard, search, outline
 
-    func selection(_ theme:NativeTheme) -> NSColor {
+    func selection(_ theme:NativeTheme,sectionTint:NSColor?) -> NSColor {
         switch self {
-        case .standard: return theme.selected
+        case .standard:
+            guard let sectionTint else { return theme.selected }
+            return theme.sidebar.blended(withFraction:theme.isDark ? 0.20 : 0.14,of:sectionTint) ?? theme.selected
         case .search: return theme.searchRow
         case .outline:
             let base = theme.background.blended(withFraction:0.19,of:NativeTheme.parseColor("#829baa")!) ?? theme.selected
@@ -35,6 +37,7 @@ enum NavigationKind {
 /// render both states ourselves so the text and background stay paired.
 @MainActor final class NavigationRowView: NSTableRowView {
     var kind: NavigationKind = .standard
+    var sectionTint: NSColor?
     var hovered = false { didSet { if oldValue != hovered { needsDisplay = true } } }
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
     override var allowsVibrancy: Bool { false }
@@ -49,7 +52,7 @@ enum NavigationKind {
     override func drawBackground(in dirtyRect:NSRect) {
         guard isSelected || hovered else { return }
         let theme = NativeTheme.current
-        (isSelected ? kind.selection(theme) : theme.hover).setFill()
+        (isSelected ? kind.selection(theme,sectionTint:sectionTint) : theme.hover).setFill()
         NSBezierPath(roundedRect:bounds.insetBy(dx:7,dy:0),xRadius:5,yRadius:5).fill()
     }
     override func drawDraggingDestinationFeedback(in dirtyRect:NSRect) {
